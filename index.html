@@ -133,29 +133,16 @@ let uid = Date.now();
 const nid = () => 'i' + (uid++).toString(36);
 
 const ESEMPIO = () => ({
-  id: 'v1', nome: 'Salisburgo 2027 (esempio)',
-  esempio: true,
-  viaggio: {giorni: 4, notti: 3, pastiCol: 7, pastiMP: 4, costoPasto: 25},
-  alberghi: [
-    {id: 'h1', nome: 'Hotel Esempio Centro', tratt: 'col', base: 'camera', p: [110, 150, 195, 240]},
-    {id: 'h2', nome: 'Hotel Esempio Mezza pensione', tratt: 'mp', base: 'persona', p: [95, 72, 65, 60]}
-  ],
-  albergo: 'h1',
-  pullman: [
-    {id: 'b1', nome: 'Pullman 1 piano', posti: 50, costo: 3800},
-    {id: 'b2', nome: 'Pullman 2 piani', posti: 80, costo: 5200}
-  ],
-  bus: 'b2',
-  auto: {on: false, costo: 400, posti: 8},
-  costi: [
-    {id: 'c1', nome: 'Funicolare (esempio)', tipo: 'pp', v: 13},
-    {id: 'c2', nome: 'Ingressi e musei (esempio)', tipo: 'pp', v: 20},
-    {id: 'c3', nome: 'Tassa di soggiorno (esempio)', tipo: 'ppn', v: 2.5},
-    {id: 'c4', nome: 'Guida locale (esempio)', tipo: 'fisso', v: 300}
-  ],
+  id: 'v1', nome: 'Salisburgo 2027',
+  esempio: false,
+  viaggio: {giorni: 4, notti: 3, pastiCol: 7, pastiMP: 4, costoPasto: 0},
+  alberghi: [], albergo: '',
+  pullman: [], bus: '',
+  auto: {on: false, costo: 0, posti: 0},
+  costi: [],
   camere: [6, 22, 8, 3],
-  grat: 2,
-  margine: {modo: 'pct', pct: 10, eur: 50},
+  grat: 0,
+  margine: {modo: 'pct', pct: 10, eur: 0},
   leva: 0
 });
 
@@ -200,7 +187,7 @@ function calcola() {
     const costo = hotel + pastiTot + pp + quota;
     const sugg = m.modo === 'pct' ? costo * (1 + num(m.pct) / 100) : costo + num(m.eur);
     const prezzo = Math.round(sugg * (1 + leva / 100));
-    return {t, i, n: pers[i], camere: cam[i], hotel, costo, sugg, prezzo, marg: prezzo - costo, manca: pers[i] > 0 && !(num(h?.p[i]) > 0)};
+    return {t, i, n: pers[i], camere: cam[i], hotel, costo, sugg, prezzo, marg: prezzo - costo, manca: !!h && pers[i] > 0 && !(num(h.p[i]) > 0)};
   });
   const incasso = righe.reduce((a, r) => a + r.prezzo * r.n, 0);
   const costoTot = righe.reduce((a, r) => a + r.costo * r.n, 0);
@@ -210,7 +197,7 @@ function calcola() {
 // ===== Pannello risultati =====
 function disegnaRisultati() {
   const r = calcola(), l = num(S.leva);
-  const over = r.totPers > r.posti;
+  const over = !!r.b && r.totPers > r.posti;
   const errori = [];
   if (!r.h) errori.push('Aggiungi almeno un albergo.');
   if (!r.b) errori.push('Aggiungi almeno un pullman.');
@@ -261,7 +248,7 @@ function disegnaInput() {
   $('input').innerHTML = `
     ${S.esempio ? `<div class="avviso">Questi sono <b>dati di esempio</b>: sostituiscili con i prezzi veri. <button type="button" id="okEsempio" class="x" style="margin-left:6px">Ho messo i dati veri</button></div>` : ''}
     <section class="card"><h2>Albergo</h2>
-      <div class="lista">${S.alberghi.map((h, n) => `
+      <div class="lista">${S.alberghi.length ? '' : '<p class="nota">Nessun albergo: aggiungine uno.</p>'}${S.alberghi.map((h, n) => `
         <div class="voce ${h.id === S.albergo ? 'sel' : ''}">
           <div class="testa"><input class="radio" type="radio" name="alb" value="${h.id}" ${h.id === S.albergo ? 'checked' : ''} aria-label="Scegli questo albergo">
             <input type="text" data-k="alberghi.${n}.nome" value="${esc(h.nome)}" aria-label="Nome albergo">
@@ -282,7 +269,7 @@ function disegnaInput() {
     </section>
 
     <section class="card"><h2>Pullman</h2>
-      <div class="lista">${S.pullman.map((b, n) => `
+      <div class="lista">${S.pullman.length ? '' : '<p class="nota">Nessun pullman: aggiungine uno.</p>'}${S.pullman.map((b, n) => `
         <div class="voce ${b.id === S.bus ? 'sel' : ''}">
           <div class="testa"><input class="radio" type="radio" name="bus" value="${b.id}" ${b.id === S.bus ? 'checked' : ''} aria-label="Scegli questo pullman">
             <input type="text" data-k="pullman.${n}.nome" value="${esc(b.nome)}" aria-label="Nome pullman">
@@ -371,7 +358,7 @@ $('input').addEventListener('click', e => {
     if (b.dataset.add === 'alberghi') S.alberghi.push({id, nome: 'Nuovo albergo', tratt: 'col', base: 'camera', p: [0,0,0,0]});
     if (b.dataset.add === 'pullman') S.pullman.push({id, nome: 'Nuovo pullman', posti: 50, costo: 0});
     if (b.dataset.add === 'costi') S.costi.push({id, nome: 'Nuova voce', tipo: 'pp', v: 0});
-    if (!S.albergo) S.albergo = S.alberghi[0]?.id; if (!S.bus) S.bus = S.pullman[0]?.id;
+    if (!S.alberghi.some(x => x.id === S.albergo)) S.albergo = S.alberghi[0]?.id || ''; if (!S.pullman.some(x => x.id === S.bus)) S.bus = S.pullman[0]?.id || '';
   } else if (b.dataset.del) {
     const [lista, n] = b.dataset.del.split('.'), voce = S[lista][n];
     S[lista].splice(n, 1); ultimoTolto = {lista, n: +n, voce};
