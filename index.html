@@ -23,6 +23,8 @@ header{padding:20px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:8px 20px;a
 .sub{color:var(--mut);margin:4px 0 0}
 .stato{font-size:14px;color:var(--mut)}
 .stato b{color:var(--ink)}
+.stato{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.parr{margin:0 0 4px;font:600 15px Inter,sans-serif;color:#1d4e7a;background:#e4ecf3;display:inline-block;padding:4px 12px;border-radius:99px}
 .viaggi{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:4px max(4vw,16px) 8px;max-width:1300px;margin:auto}
 .viaggi>div{flex:1 1 240px}
 .viaggi .conf{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff4d6;color:#4a3a00;padding:8px 12px;border-radius:10px}
@@ -34,7 +36,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:20px;p
 .err{background:var(--red);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600}
 label{font-size:14px;color:var(--mut);display:block;margin-bottom:4px}
 input,select,button{font:inherit;font-size:16px;color:inherit}
-input[type=text],select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:light-dark(#fff,#15181b)}
+input[type=text],input[type=password],select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:light-dark(#fff,#15181b)}
 input.num{text-align:right;font-variant-numeric:tabular-nums}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
 button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
@@ -102,19 +104,21 @@ summary{cursor:pointer;min-height:32px;color:var(--rink);font-weight:600}
 <div id="pin" hidden>
   <form id="pinForm">
     <h1>Calcolo prezzi viaggio</h1>
-    <p class="sub">Inserisci il PIN che ti ha dato Flavita.</p>
-    <input type="text" id="pinIn" inputmode="numeric" autocomplete="off" aria-label="PIN">
+    <p class="sub">Entra con il nome della parrocchia e il PIN.</p>
+    <div><label for="utIn">Utente (nome della parrocchia)</label><input type="text" id="utIn" autocomplete="username" autocapitalize="words"></div>
+    <div><label for="pinIn">PIN</label><input type="password" id="pinIn" inputmode="numeric" autocomplete="current-password"></div>
     <button class="pri" type="submit">Entra</button>
-    <p id="pinErr" class="err" hidden>PIN sbagliato, riprova.</p>
+    <p id="pinErr" class="err" hidden>Utente o PIN sbagliato, riprova.</p>
   </form>
 </div>
 
 <header>
   <div>
+    <p class="parr" id="parr" hidden></p>
     <h1>Calcolo prezzi viaggio</h1>
     <p class="sub" id="sottotitolo"></p>
   </div>
-  <div class="stato" id="stato">Caricamento…</div>
+  <div class="stato"><span id="stato">Caricamento…</span> <button type="button" class="x" id="esci" hidden>Esci</button></div>
 </header>
 <nav class="viaggi" id="viaggi"></nav>
 
@@ -149,7 +153,7 @@ const ESEMPIO = () => ({
   leva: 0
 });
 
-let D = {viaggi: [ESEMPIO()], attivo: 'v1'}, S = D.viaggi[0], versione = 0, pin = '';
+let D = {viaggi: [ESEMPIO()], attivo: 'v1'}, S = D.viaggi[0], versione = 0, pin = '', utente = '';
 const nuovoDa = d => Object.assign(ESEMPIO(), d);
 function usaDati(d) {
   if (d && Array.isArray(d.viaggi) && d.viaggi.length) D = {viaggi: d.viaggi.map(nuovoDa), attivo: d.attivo};
@@ -415,7 +419,7 @@ let timer = null;
 const stato = t => $('stato').innerHTML = t;
 const ora = () => new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
 function salva() {
-  try { localStorage.setItem(LS, JSON.stringify(D)); } catch {}
+  if (!SUPA_URL) try { localStorage.setItem(LS, JSON.stringify(D)); } catch {}
   if (!SUPA_URL) { stato(`Salvato su questo dispositivo alle <b>${ora()}</b>`); return; }
   stato('Modifiche da salvare…');
   clearTimeout(timer); timer = setTimeout(salvaRemoto, 1200);
@@ -427,33 +431,39 @@ async function rpc(fn, body) {
 }
 async function salvaRemoto() {
   try {
-    const nv = await rpc('prezzi_salva', {p_pin: pin, p_dati: D, p_versione: versione});
+    const nv = await rpc('prezzi_salva', {p_utente: utente, p_pin: pin, p_dati: D, p_versione: versione});
     if (nv === -1) { toast('Qualcun altro ha modificato i dati: li ricarico'); await caricaRemoto(); return; }
     versione = nv; stato(`Salvato per tutti alle <b>${ora()}</b>`);
   } catch { stato('<b style="color:var(--red)">Non salvato</b>: controlla la connessione'); }
 }
 async function caricaRemoto() {
-  const r = await rpc('prezzi_leggi', {p_pin: pin});
+  const r = await rpc('prezzi_leggi', {p_utente: utente, p_pin: pin});
   if (r === null) return false;
-  usaDati(r.dati); scegliAttivo();
+  if (r.dati && (r.dati.viaggi || r.dati.alberghi)) usaDati(r.dati); else { D = {viaggi: [ESEMPIO()], attivo: 'v1'}; S = D.viaggi[0]; }
+  scegliAttivo();
+  if (r.parrocchia) { $('parr').textContent = 'Parrocchia di ' + r.parrocchia; $('parr').hidden = false; document.title = 'Prezzi viaggio · ' + r.parrocchia; }
+  $('esci').hidden = false;
   versione = r.versione || 0; tutto(); stato(`Dati condivisi, aggiornati da tutti`); return true;
 }
 function scegliAttivo() { try { const a = localStorage.getItem(LS + '-attivo'); const v = D.viaggi.find(x => x.id === a); if (v) { S = v; D.attivo = a; } } catch {} }
 async function avvio() {
-  try { usaDati(JSON.parse(localStorage.getItem(LS))); } catch {}
-  scegliAttivo();
+  if (!SUPA_URL) { try { usaDati(JSON.parse(localStorage.getItem(LS))); } catch {} scegliAttivo(); }
   if (!SUPA_URL) { tutto(); stato('Dati salvati solo su questo dispositivo'); return; }
-  try { pin = localStorage.getItem(LS + '-pin') || ''; } catch {}
+  try { pin = localStorage.getItem(LS + '-pin') || ''; utente = localStorage.getItem(LS + '-utente') || ''; } catch {}
   tutto();
-  if (pin && await caricaRemoto().catch(() => false)) return;
-  $('pin').hidden = false; $('pinIn').focus();
+  if (pin && utente && await caricaRemoto().catch(() => false)) return;
+  $('pin').hidden = false; $('utIn').value = utente; (utente ? $('pinIn') : $('utIn')).focus();
 }
 $('pinForm').addEventListener('submit', async e => {
-  e.preventDefault(); pin = $('pinIn').value.trim();
+  e.preventDefault(); pin = $('pinIn').value.trim(); utente = $('utIn').value.trim();
   let ok = false; try { ok = await caricaRemoto(); } catch {}
   if (!ok) { $('pinErr').hidden = false; return; }
-  try { localStorage.setItem(LS + '-pin', pin); } catch {}
+  try { localStorage.setItem(LS + '-pin', pin); localStorage.setItem(LS + '-utente', utente); } catch {}
   $('pin').hidden = true;
+});
+$('esci').addEventListener('click', () => {
+  try { localStorage.removeItem(LS + '-pin'); localStorage.removeItem(LS); } catch {}
+  location.reload();
 });
 avvio();
 }
