@@ -211,10 +211,10 @@ function disegnaRisultati() {
     <div class="tot"><div><h2>Margine totale</h2><small>${r.paganti} paganti · margine ${mpct.toFixed(1).replace('.', ',')}% sul costo</small></div>
       <div class="n ${r.margTot < 0 ? 'neg' : ''}">${fmt(r.margTot)}</div></div>
     ${errori.map(e => `<div class="err">${esc(e)}</div>`).join('')}
-    <table><thead><tr><th>Camera</th><th>Costo a pers.</th><th>Prezzo</th><th>Margine</th></tr></thead><tbody>
+    <table><thead><tr><th>Camera</th><th>Costo a pers.</th><th>Prezzo</th><th>Margine a pers.</th></tr></thead><tbody>
     ${r.righe.map(x => `<tr><td>${x.t}<span class="q">${x.camere} cam. · ${x.n} pers.</span></td>
       <td>${fmt(x.costo)}</td><td class="p">${fmt(x.prezzo)}</td>
-      <td class="${x.marg < 0 ? 'neg' : ''}">${fmt(x.marg)}<span class="q">× ${x.n} pers. = ${fmt(x.marg * x.n)}</span></td></tr>`).join('')}
+      <td class="${x.marg < 0 ? 'neg' : ''}">${fmt(x.marg)}</td></tr>`).join('')}
     </tbody></table>
     <div class="leva">
       <div class="top"><div><label for="leva" class="mut" style="margin:0">Ritocca tutti i prezzi</label><span class="v">${l > 0 ? '+' : ''}${fmtIn(l)}%</span></div>
