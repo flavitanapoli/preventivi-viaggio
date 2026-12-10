@@ -13,7 +13,7 @@
    PICTURE: il quadro risultati nero con i 4 prezzi grandi e la leva per ritoccarli
    COLOUR and TYPE: acciaio #d5dbe0, nero, bianco, rosso allarme; Inter Tight + Inter
    LAYOUT: due colonne sopra 900px (controlli | risultati fissi), una colonna sotto */
-:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#16191c);--card:light-dark(#fff,#1f2327);--ink:light-dark(#111417,#eef1f3);--mut:light-dark(#5b646c,#9aa4ad);--line:light-dark(#d5dbe0,#343a40);--steel:light-dark(#d5dbe0,#2b3136);--panel:#0f1113;--pink:#fff;--red:#c41a10;--ok:light-dark(#0b6b3a,#5fd394)}
+:root{color-scheme:light;--bg:light-dark(#eef1f3,#16191c);--card:light-dark(#fff,#1f2327);--ink:light-dark(#111417,#eef1f3);--mut:light-dark(#5b646c,#9aa4ad);--line:light-dark(#d5dbe0,#343a40);--steel:light-dark(#d5dbe0,#2b3136);--panel:#0f1113;--pink:#fff;--red:#c41a10;--ok:light-dark(#0b6b3a,#5fd394)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.1}
@@ -50,8 +50,11 @@ button.x{border-color:var(--line);color:var(--mut);padding:8px 12px}
 .testa input[type=text]{font-weight:600}
 .radio{width:26px;height:26px;flex:none;accent-color:var(--ink)}
 .lista{display:grid;gap:10px;margin-bottom:12px}
-.costo{display:grid;grid-template-columns:minmax(0,1fr) 150px 110px auto;gap:8px;align-items:center}
-@media(max-width:600px){.costo{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}.costo input:first-child{grid-column:1/-1}}
+.costo{display:grid;grid-template-columns:minmax(0,1fr) 170px 110px 44px;grid-template-areas:"n t v d";gap:8px;align-items:center}
+.costo>:nth-child(1){grid-area:n}.costo>:nth-child(2){grid-area:t}.costo>:nth-child(3){grid-area:v}.costo>:nth-child(4){grid-area:d}
+@media(max-width:600px){.costo{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;grid-template-areas:"n n d" "t v v";padding-bottom:10px;border-bottom:1px solid var(--line)}}
+button.del{width:44px;height:44px;min-height:44px;padding:0;flex:none;border:0;border-radius:50%;background:light-dark(#fde4e1,#4a1f1b);color:light-dark(#b8170e,#ff8a80);font-size:18px;line-height:1}
+button.del:hover{background:light-dark(#fbcfca,#5e2620)}
 .nota{font-size:14px;color:var(--mut);margin:8px 0 0}
 .seg{display:inline-flex;border:1px solid var(--ink);border-radius:9px;overflow:hidden}
 .seg button{border:0;border-radius:0}
@@ -252,7 +255,7 @@ function disegnaInput() {
         <div class="voce ${h.id === S.albergo ? 'sel' : ''}">
           <div class="testa"><input class="radio" type="radio" name="alb" value="${h.id}" ${h.id === S.albergo ? 'checked' : ''} aria-label="Scegli questo albergo">
             <input type="text" data-k="alberghi.${n}.nome" value="${esc(h.nome)}" aria-label="Nome albergo">
-            <button type="button" class="x" data-del="alberghi.${n}" aria-label="Elimina albergo">✕</button></div>
+            <button type="button" class="del" data-del="alberghi.${n}" aria-label="Elimina albergo">✕</button></div>
           <div class="riga g2">
             <div><label>Trattamento</label><select data-k="alberghi.${n}.tratt"><option value="col" ${h.tratt === 'col' ? 'selected' : ''}>Solo colazione</option><option value="mp" ${h.tratt === 'mp' ? 'selected' : ''}>Mezza pensione</option></select></div>
             <div><label>I prezzi sono</label><select data-k="alberghi.${n}.base"><option value="camera" ${h.base === 'camera' ? 'selected' : ''}>a camera, per notte</option><option value="persona" ${h.base === 'persona' ? 'selected' : ''}>a persona, per notte</option></select></div>
@@ -273,7 +276,7 @@ function disegnaInput() {
         <div class="voce ${b.id === S.bus ? 'sel' : ''}">
           <div class="testa"><input class="radio" type="radio" name="bus" value="${b.id}" ${b.id === S.bus ? 'checked' : ''} aria-label="Scegli questo pullman">
             <input type="text" data-k="pullman.${n}.nome" value="${esc(b.nome)}" aria-label="Nome pullman">
-            <button type="button" class="x" data-del="pullman.${n}" aria-label="Elimina pullman">✕</button></div>
+            <button type="button" class="del" data-del="pullman.${n}" aria-label="Elimina pullman">✕</button></div>
           <div class="riga g2">${campo('Posti', `pullman.${n}.posti`, b.posti)}${campo('Costo totale €', `pullman.${n}.costo`, b.costo)}</div>
         </div>`).join('')}</div>
       <button type="button" data-add="pullman">+ Aggiungi pullman</button>
@@ -294,7 +297,7 @@ function disegnaInput() {
             <option value="ppn" ${c.tipo === 'ppn' ? 'selected' : ''}>a persona a notte</option>
             <option value="fisso" ${c.tipo === 'fisso' ? 'selected' : ''}>fisso, per il gruppo</option></select>
           <input type="text" class="num" inputmode="decimal" data-k="costi.${n}.v" value="${esc(fmtIn(c.v))}" aria-label="Importo in euro">
-          <button type="button" class="x" data-del="costi.${n}" aria-label="Elimina voce">✕</button>
+          <button type="button" class="del" data-del="costi.${n}" aria-label="Elimina voce">✕</button>
         </div>`).join('')}</div>
       <button type="button" data-add="costi">+ Aggiungi costo</button>
     </section>
