@@ -231,8 +231,11 @@ function calcola() {
   const costoBmax = nB ? Math.max(...conB.map(x => x.costoB)) : costoBmed;
   const incasso = righe.reduce((a, r) => a + r.prezzo * r.a, 0) + pb * nB;
   const costoPag = righe.reduce((a, r) => a + r.costo * r.a + r.costoB * r.b, 0);
-  const costoTot = costoPag + costoGrat;
-  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, scB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoPag, costoTot, avanzo: incasso - costoPag, margTot: incasso - costoTot};
+  const ogni = h ? Math.max(0, Math.floor(num(h.gratOgni))) : 0;
+  const gratH = ogni ? Math.floor(totPers / (ogni + 1)) : 0;
+  const rispH = gratH * notte[1] * notti;
+  const costoTot = costoPag + costoGrat - rispH;
+  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, scB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoPag, costoTot, ogni, gratH, rispH, avanzo: incasso - costoPag + rispH, margTot: incasso - costoTot};
 }
 
 // ===== Pannello risultati =====
@@ -275,7 +278,8 @@ function disegnaRisultati() {
     <div class="kv">
       <span>Incasso totale</span><b>${fmt(r.incasso)}</b>
       <span>Costi dei paganti</span><b>${fmt(r.costoPag)}</b>
-      ${r.grat ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
+      ${r.ogni ? `<span>Gratuità dell'albergo (1 ogni ${r.ogni}): ${r.gratH} × ${fmt(r.gratH ? r.rispH / r.gratH : 0)}</span><b>+ ${fmt(r.rispH)}</b>` : ''}
+      ${r.grat || r.ogni ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
       <span>Gratuità: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}
       <span>Margine che resta</span><b>${fmt(r.margTot)}</b>
       <span>Pasti fuori (${r.h?.tratt === 'mp' ? 'mezza pensione' : 'solo colazione'})</span><b>${r.pasti}</b>
@@ -317,7 +321,7 @@ function disegnaInput() {
             <div><label>I prezzi sono</label><select data-k="alberghi.${n}.base"><option value="camera" ${h.base === 'camera' ? 'selected' : ''}>a camera, per notte</option><option value="persona" ${h.base === 'persona' ? 'selected' : ''}>a persona, per notte</option></select></div>
           </div>
           <div class="riga g4">${TIPI.map((t, i) => campo(t + ' €', `alberghi.${n}.p.${i}`, h.p[i])).join('')}</div>
-          <div class="riga g2">${campo('Sconto bambini dell\'albergo %', `alberghi.${n}.scontoBimbi`, h.scontoBimbi || 0)}<div></div></div>
+          <div class="riga g2">${campo('Sconto bambini dell\'albergo %', `alberghi.${n}.scontoBimbi`, h.scontoBimbi || 0)}${campo('Gratuità: 1 ogni … paganti', `alberghi.${n}.gratOgni`, h.gratOgni || 0)}</div>
         </div>`).join('')}</div>
       <button type="button" data-add="alberghi">+ Aggiungi albergo</button>
     </section>
