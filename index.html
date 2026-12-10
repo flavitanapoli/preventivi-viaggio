@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calcolo prezzi viaggio</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: sobrio, da ufficio viaggi: numeri chiari, niente fronzoli
+   IDEA: un preventivo da tavolo di regia: a sinistra le leve, a destra il quadro dei prezzi
+   PICTURE: il quadro risultati nero con i 4 prezzi grandi e la leva per ritoccarli
+   COLOUR and TYPE: acciaio #d5dbe0, nero, bianco, rosso allarme; Inter Tight + Inter
+   LAYOUT: due colonne sopra 900px (controlli | risultati fissi), una colonna sotto */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#16191c);--card:light-dark(#fff,#1f2327);--ink:light-dark(#111417,#eef1f3);--mut:light-dark(#5b646c,#9aa4ad);--line:light-dark(#d5dbe0,#343a40);--steel:light-dark(#d5dbe0,#2b3136);--panel:#0f1113;--pink:#fff;--red:#e8251a;--ok:light-dark(#0b6b3a,#5fd394)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.1}
+h1{font-size:clamp(28px,5vw,40px);text-wrap:balance}
+h2{font-size:20px;margin-bottom:12px}
+header{padding:20px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:end;justify-content:space-between}
+.sub{color:var(--mut);margin:4px 0 0}
+.stato{font-size:14px;color:var(--mut)}
+.stato b{color:var(--ink)}
+.viaggi{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:4px max(4vw,16px) 8px;max-width:1300px;margin:auto}
+.viaggi>div{flex:1 1 240px}
+.viaggi .conf{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff4d6;color:#4a3a00;padding:8px 12px;border-radius:10px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:20px;padding:12px max(4vw,16px) 40px;max-width:1300px;margin:auto;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#ris{order:-1}}
+.col{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.avviso{background:#fff4d6;color:#4a3a00;border-radius:10px;padding:10px 14px;font-size:15px}
+.err{background:var(--red);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600}
+label{font-size:14px;color:var(--mut);display:block;margin-bottom:4px}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+input[type=text],select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:light-dark(#fff,#15181b)}
+input.num{text-align:right;font-variant-numeric:tabular-nums}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+button.pri{background:var(--ink);color:var(--bg)}
+button.x{border-color:var(--line);color:var(--mut);padding:8px 12px}
+.riga{display:grid;gap:10px;align-items:end}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:520px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.voce{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.voce.sel{border:2px solid var(--ink);background:light-dark(#f6f8f9,#23282d)}
+.testa{display:flex;gap:10px;align-items:center}
+.testa input[type=text]{font-weight:600}
+.radio{width:26px;height:26px;flex:none;accent-color:var(--ink)}
+.lista{display:grid;gap:10px;margin-bottom:12px}
+.costo{display:grid;grid-template-columns:minmax(0,1fr) 150px 110px auto;gap:8px;align-items:center}
+@media(max-width:600px){.costo{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}.costo input:first-child{grid-column:1/-1}}
+.nota{font-size:14px;color:var(--mut);margin:8px 0 0}
+.seg{display:inline-flex;border:1px solid var(--ink);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* risultati */
+#ris{position:sticky;top:12px;background:var(--panel);color:#fff;border-radius:16px;padding:20px;display:grid;gap:14px}
+@media(max-width:900px){#ris{position:static}}
+#ris h2{color:#fff}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid #33393f;padding-bottom:12px}
+.tot .n{font:700 clamp(32px,7vw,46px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tot small{color:#aab3bb;font-size:14px;display:block}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:13px;color:#aab3bb;font-weight:500;text-align:right;padding:4px 0 6px 8px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td{text-align:right;padding:9px 0 9px 8px;border-top:1px solid #2a2f34;white-space:nowrap}
+td.p{font:700 22px "Inter Tight",sans-serif}
+td .q{display:block;font-size:13px;color:#aab3bb;font-weight:400}
+.neg{color:#ff6b61}
+.leva{background:#1b1f23;border-radius:12px;padding:14px}
+.leva .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.leva .v{font:700 24px "Inter Tight",sans-serif}
+input[type=range]{width:100%;height:44px;accent-color:#fff;margin:6px 0 0}
+.leva .sc{display:flex;justify-content:space-between;font-size:13px;color:#aab3bb}
+.leva button{border-color:#556;color:#fff;min-height:36px;padding:4px 10px;font-size:14px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px;color:#d5dbe0}
+.kv b{color:#fff;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.meter{height:10px;background:#2a2f34;border-radius:5px;overflow:hidden}
+.meter i{display:block;height:100%;background:#d5dbe0}
+.meter.over i{background:var(--red)}
+details{font-size:14px;color:#d5dbe0}
+summary{cursor:pointer;min-height:32px;color:#fff}
+#ris .err{font-size:15px}
+.azioni{display:flex;flex-wrap:wrap;gap:8px}
+.azioni button{border-color:#556;color:#fff}
+/* pin */
+#pin{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px;z-index:5}
+#pin form{max-width:360px;width:100%;display:grid;gap:12px}
+#pin[hidden]{display:none}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:9}
+</style>
+</head>
+<body>
+<div id="pin" hidden>
+  <form id="pinForm">
+    <h1>Calcolo prezzi viaggio</h1>
+    <p class="sub">Inserisci il PIN che ti ha dato Flavita.</p>
+    <input type="text" id="pinIn" inputmode="numeric" autocomplete="off" aria-label="PIN">
+    <button class="pri" type="submit">Entra</button>
+    <p id="pinErr" class="err" hidden>PIN sbagliato, riprova.</p>
+  </form>
+</div>
+
+<header>
+  <div>
+    <h1>Calcolo prezzi viaggio</h1>
+    <p class="sub" id="sottotitolo"></p>
+  </div>
+  <div class="stato" id="stato">Caricamento…</div>
+</header>
+<nav class="viaggi" id="viaggi"></nav>
+
+<main>
+  <div class="col" id="input"></div>
+  <aside id="ris" aria-live="polite"></aside>
+</main>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script>
+{
+// ===== Configurazione database (vuota = dati solo su questo dispositivo) =====
+const SUPA_URL = 'https://caqtonpacricoogvoxbe.supabase.co';
+const SUPA_KEY = 'sb_publishable_AZuY0AQtj9DTdj9JdWALbg_x_1kETbN';
+
+const TIPI = ['Singola','Doppia','Tripla','Quadrupla'];
+const OCC = [1,2,3,4];
+let uid = Date.now();
+const nid = () => 'i' + (uid++).toString(36);
+
+const ESEMPIO = () => ({
+  id: 'v1', nome: 'Salisburgo 2027 (esempio)',
+  esempio: true,
+  viaggio: {giorni: 4, notti: 3, pastiCol: 7, pastiMP: 4, costoPasto: 25},
+  alberghi: [
+    {id: 'h1', nome: 'Hotel Esempio Centro', tratt: 'col', base: 'camera', p: [110, 150, 195, 240]},
+    {id: 'h2', nome: 'Hotel Esempio Mezza pensione', tratt: 'mp', base: 'persona', p: [95, 72, 65, 60]}
+  ],
+  albergo: 'h1',
+  pullman: [
+    {id: 'b1', nome: 'Pullman 1 piano', posti: 50, costo: 3800},
+    {id: 'b2', nome: 'Pullman 2 piani', posti: 80, costo: 5200}
+  ],
+  bus: 'b2',
+  auto: {on: false, costo: 400, posti: 8},
+  costi: [
+    {id: 'c1', nome: 'Funicolare (esempio)', tipo: 'pp', v: 13},
+    {id: 'c2', nome: 'Ingressi e musei (esempio)', tipo: 'pp', v: 20},
+    {id: 'c3', nome: 'Tassa di soggiorno (esempio)', tipo: 'ppn', v: 2.5},
+    {id: 'c4', nome: 'Guida locale (esempio)', tipo: 'fisso', v: 300}
+  ],
+  camere: [6, 22, 8, 3],
+  grat: 2,
+  margine: {modo: 'pct', pct: 10, eur: 50},
+  leva: 0
+});
+
+let D = {viaggi: [ESEMPIO()], attivo: 'v1'}, S = D.viaggi[0], versione = 0, pin = '';
+const nuovoDa = d => Object.assign(ESEMPIO(), d);
+function usaDati(d) {
+  if (d && Array.isArray(d.viaggi) && d.viaggi.length) D = {viaggi: d.viaggi.map(nuovoDa), attivo: d.attivo};
+  else if (d && d.alberghi) D = {viaggi: [nuovoDa(d)], attivo: d.id || 'v1'};
+  else return;
+  S = D.viaggi.find(v => v.id === D.attivo) || D.viaggi[0]; D.attivo = S.id;
+}
+const LS = 'prezzi-viaggio-v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v).replace(/\./g, m => m).replace(',', '.')); return isFinite(n) ? n : 0; };
+const eur0 = new Intl.NumberFormat('it-IT', {style: 'currency', currency: 'EUR', maximumFractionDigits: 0});
+const eur2 = new Intl.NumberFormat('it-IT', {style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fmt = n => eur0.format(Math.round(n));
+const fmtIn = n => String(n ?? '').replace('.', ',');
+const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2600); };
+
+// ===== Calcolo =====
+function calcola() {
+  const v = S.viaggio, notti = num(v.notti);
+  const h = S.alberghi.find(a => a.id === S.albergo) || S.alberghi[0];
+  const b = S.pullman.find(x => x.id === S.bus) || S.pullman[0];
+  const cam = S.camere.map(num), grat = num(S.grat);
+  const pers = cam.map((c, i) => c * OCC[i]);
+  const paganti = pers.reduce((a, x) => a + x, 0), totPers = paganti + grat;
+  const notte = h ? h.p.map((p, i) => h.base === 'camera' ? num(p) / OCC[i] : num(p)) : [0,0,0,0];
+  const pasti = h && h.tratt === 'mp' ? num(v.pastiMP) : num(v.pastiCol);
+  const pastiTot = pasti * num(v.costoPasto);
+  let pp = 0, fissi = 0;
+  for (const c of S.costi) { const x = num(c.v); if (c.tipo === 'pp') pp += x; else if (c.tipo === 'ppn') pp += x * notti; else fissi += x; }
+  const busC = b ? num(b.costo) : 0, autoC = S.auto.on ? num(S.auto.costo) : 0;
+  const costoGrat = grat * (notte[1] * notti + pastiTot + pp);
+  const condivisi = busC + autoC + fissi + costoGrat;
+  const quota = paganti ? condivisi / paganti : 0;
+  const m = S.margine, leva = num(S.leva);
+  const righe = TIPI.map((t, i) => {
+    const hotel = notte[i] * notti;
+    const costo = hotel + pastiTot + pp + quota;
+    const sugg = m.modo === 'pct' ? costo * (1 + num(m.pct) / 100) : costo + num(m.eur);
+    const prezzo = Math.round(sugg * (1 + leva / 100));
+    return {t, i, n: pers[i], camere: cam[i], hotel, costo, sugg, prezzo, marg: prezzo - costo, manca: pers[i] > 0 && !(num(h?.p[i]) > 0)};
+  });
+  const incasso = righe.reduce((a, r) => a + r.prezzo * r.n, 0);
+  const costoTot = righe.reduce((a, r) => a + r.costo * r.n, 0);
+  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, incasso, costoTot, margTot: incasso - costoTot};
+}
+
+// ===== Pannello risultati =====
+function disegnaRisultati() {
+  const r = calcola(), l = num(S.leva);
+  const over = r.totPers > r.posti;
+  const errori = [];
+  if (!r.h) errori.push('Aggiungi almeno un albergo.');
+  if (!r.b) errori.push('Aggiungi almeno un pullman.');
+  if (over) errori.push(`Siete ${r.totPers} persone ma ci sono ${r.posti} posti: ne mancano ${r.totPers - r.posti}. Scegli un pullman più grande o aggiungi l'auto in più.`);
+  r.righe.filter(x => x.manca).forEach(x => errori.push(`L'albergo scelto non ha il prezzo della ${x.t.toLowerCase()}.`));
+  const mpct = r.costoTot ? r.margTot / r.costoTot * 100 : 0;
+  $('ris').innerHTML = `
+    <div class="tot"><div><h2>Margine totale</h2><small>${r.paganti} paganti · margine ${mpct.toFixed(1).replace('.', ',')}% sul costo</small></div>
+      <div class="n ${r.margTot < 0 ? 'neg' : ''}">${fmt(r.margTot)}</div></div>
+    ${errori.map(e => `<div class="err">${esc(e)}</div>`).join('')}
+    <table><thead><tr><th>Camera</th><th>Costo a pers.</th><th>Prezzo</th><th>Margine</th></tr></thead><tbody>
+    ${r.righe.map(x => `<tr><td>${x.t}<span class="q">${x.camere} cam. · ${x.n} pers.</span></td>
+      <td>${fmt(x.costo)}</td><td class="p">${fmt(x.prezzo)}</td>
+      <td class="${x.marg < 0 ? 'neg' : ''}">${fmt(x.marg)}<span class="q">tot. ${fmt(x.marg * x.n)}</span></td></tr>`).join('')}
+    </tbody></table>
+    <div class="leva">
+      <div class="top"><div><label for="leva" style="color:#aab3bb;margin:0">Ritocca tutti i prezzi</label><span class="v">${l > 0 ? '+' : ''}${fmtIn(l)}%</span></div>
+        <button id="levaZero" type="button">Torna al consigliato</button></div>
+      <input type="range" id="leva" min="-20" max="20" step="0.5" value="${l}" aria-valuetext="${l}%">
+      <div class="sc"><span>−20%</span><span>0</span><span>+20%</span></div>
+    </div>
+    <div class="kv">
+      <span>Persone e posti (${esc(r.b?.nome || '')}${S.auto.on ? ' + auto' : ''})</span><b>${r.totPers} / ${r.posti}</b>
+    </div>
+    <div class="meter ${over ? 'over' : ''}"><i style="width:${Math.min(100, r.posti ? r.totPers / r.posti * 100 : 0)}%"></i></div>
+    <div class="kv">
+      <span>Incasso totale</span><b>${fmt(r.incasso)}</b>
+      <span>Costi totali</span><b>${fmt(r.costoTot)}</b>
+      <span>Pasti fuori (${r.h?.tratt === 'mp' ? 'mezza pensione' : 'solo colazione'})</span><b>${r.pasti}</b>
+    </div>
+    <details><summary>Come è fatto il costo a persona</summary>
+      <div class="kv" style="margin-top:8px">
+        <span>Albergo, ${r.notti} notti (in doppia)</span><b>${eur2.format(r.righe[1].hotel)}</b>
+        <span>Pasti: ${r.pasti} × ${eur2.format(num(S.viaggio.costoPasto))}</span><b>${eur2.format(r.pastiTot)}</b>
+        <span>Altri costi a persona</span><b>${eur2.format(r.pp)}</b>
+        <span>Quota spese comuni</span><b>${eur2.format(r.quota)}</b>
+      </div>
+      <p class="nota" style="color:#aab3bb">Spese comuni = pullman ${fmt(r.busC)}${r.autoC ? ' + auto ' + fmt(r.autoC) : ''} + costi fissi ${fmt(r.fissi)} + ${r.grat} gratuità ${fmt(r.costoGrat)} = ${fmt(r.condivisi)}, divise tra ${r.paganti} paganti.</p>
+    </details>
+    <div class="azioni"><button type="button" id="copia">Copia riepilogo</button><button type="button" id="esporta">Scarica questo viaggio</button><button type="button" id="importa">Carica viaggio da file</button></div>`;
+}
+
+// ===== Pannello dati =====
+const campo = (lbl, path, val, extra = '') => `<div><label>${lbl}</label><input type="text" class="num" inputmode="decimal" data-k="${path}" value="${esc(fmtIn(val))}" ${extra}></div>`;
+function disegnaInput() {
+  const v = S.viaggio;
+  $('sottotitolo').textContent = `${v.giorni} giorni · ${v.notti} notti`;
+  $('input').innerHTML = `
+    ${S.esempio ? `<div class="avviso">Questi sono <b>dati di esempio</b>: sostituiscili con i prezzi veri. <button type="button" id="okEsempio" class="x" style="margin-left:6px">Ho messo i dati veri</button></div>` : ''}
+    <section class="card"><h2>Albergo</h2>
+      <div class="lista">${S.alberghi.map((h, n) => `
+        <div class="voce ${h.id === S.albergo ? 'sel' : ''}">
+          <div class="testa"><input class="radio" type="radio" name="alb" value="${h.id}" ${h.id === S.albergo ? 'checked' : ''} aria-label="Scegli questo albergo">
+            <input type="text" data-k="alberghi.${n}.nome" value="${esc(h.nome)}" aria-label="Nome albergo">
+            <button type="button" class="x" data-del="alberghi.${n}" aria-label="Elimina albergo">✕</button></div>
+          <div class="riga g2">
+            <div><label>Trattamento</label><select data-k="alberghi.${n}.tratt"><option value="col" ${h.tratt === 'col' ? 'selected' : ''}>Solo colazione</option><option value="mp" ${h.tratt === 'mp' ? 'selected' : ''}>Mezza pensione</option></select></div>
+            <div><label>I prezzi sono</label><select data-k="alberghi.${n}.base"><option value="camera" ${h.base === 'camera' ? 'selected' : ''}>a camera, per notte</option><option value="persona" ${h.base === 'persona' ? 'selected' : ''}>a persona, per notte</option></select></div>
+          </div>
+          <div class="riga g4">${TIPI.map((t, i) => campo(t + ' €', `alberghi.${n}.p.${i}`, h.p[i])).join('')}</div>
+        </div>`).join('')}</div>
+      <button type="button" data-add="alberghi">+ Aggiungi albergo</button>
+    </section>
+
+    <section class="card"><h2>Camere e persone</h2>
+      <div class="riga g4">${TIPI.map((t, i) => campo(t, `camere.${i}`, S.camere[i])).join('')}</div>
+      <div class="riga g2" style="margin-top:10px">${campo('Gratuità (persone)', 'grat', S.grat)}<div></div></div>
+      <p class="nota">Il numero di camere conta i paganti. Le gratuità sono persone in più: costano come una persona in doppia e la loro spesa si divide tra i paganti.</p>
+    </section>
+
+    <section class="card"><h2>Pullman</h2>
+      <div class="lista">${S.pullman.map((b, n) => `
+        <div class="voce ${b.id === S.bus ? 'sel' : ''}">
+          <div class="testa"><input class="radio" type="radio" name="bus" value="${b.id}" ${b.id === S.bus ? 'checked' : ''} aria-label="Scegli questo pullman">
+            <input type="text" data-k="pullman.${n}.nome" value="${esc(b.nome)}" aria-label="Nome pullman">
+            <button type="button" class="x" data-del="pullman.${n}" aria-label="Elimina pullman">✕</button></div>
+          <div class="riga g2">${campo('Posti', `pullman.${n}.posti`, b.posti)}${campo('Costo totale €', `pullman.${n}.costo`, b.costo)}</div>
+        </div>`).join('')}</div>
+      <button type="button" data-add="pullman">+ Aggiungi pullman</button>
+      <div class="voce" style="margin-top:12px">
+        <div class="testa"><input class="radio" type="checkbox" id="autoOn" ${S.auto.on ? 'checked' : ''}><label for="autoOn" style="margin:0;color:var(--ink);font-weight:600">Auto in più</label></div>
+        <div class="riga g2">${campo('Posti', 'auto.posti', S.auto.posti ?? 8)}${campo('Costo totale €', 'auto.costo', S.auto.costo)}</div>
+      </div>
+    </section>
+
+    <section class="card"><h2>Pasti e altri costi</h2>
+      <div class="riga g2">${campo('Costo medio di un pasto, a persona €', 'viaggio.costoPasto', v.costoPasto)}<div></div></div>
+      <p class="nota">Pasti fuori: ${esc(v.pastiCol)} con solo colazione, ${esc(v.pastiMP)} con mezza pensione (si cambiano in «Viaggio»).</p>
+      <div class="lista" style="margin-top:14px">${S.costi.map((c, n) => `
+        <div class="costo">
+          <input type="text" data-k="costi.${n}.nome" value="${esc(c.nome)}" aria-label="Voce di costo">
+          <select data-k="costi.${n}.tipo" aria-label="Tipo di costo">
+            <option value="pp" ${c.tipo === 'pp' ? 'selected' : ''}>a persona</option>
+            <option value="ppn" ${c.tipo === 'ppn' ? 'selected' : ''}>a persona a notte</option>
+            <option value="fisso" ${c.tipo === 'fisso' ? 'selected' : ''}>fisso, per il gruppo</option></select>
+          <input type="text" class="num" inputmode="decimal" data-k="costi.${n}.v" value="${esc(fmtIn(c.v))}" aria-label="Importo in euro">
+          <button type="button" class="x" data-del="costi.${n}" aria-label="Elimina voce">✕</button>
+        </div>`).join('')}</div>
+      <button type="button" data-add="costi">+ Aggiungi costo</button>
+    </section>
+
+    <section class="card"><h2>Margine</h2>
+      <div class="seg" role="group" aria-label="Tipo di margine">
+        <button type="button" data-modo="pct" aria-pressed="${S.margine.modo === 'pct'}">% sul costo</button>
+        <button type="button" data-modo="eur" aria-pressed="${S.margine.modo === 'eur'}">€ fissi a persona</button></div>
+      <div class="riga g2" style="margin-top:12px">${S.margine.modo === 'pct' ? campo('Margine %', 'margine.pct', S.margine.pct) : campo('Euro in più a persona', 'margine.eur', S.margine.eur)}<div></div></div>
+    </section>
+
+    <section class="card"><h2>Viaggio</h2>
+      <div class="riga g4">${campo('Giorni', 'viaggio.giorni', v.giorni)}${campo('Notti', 'viaggio.notti', v.notti)}${campo('Pasti con colazione', 'viaggio.pastiCol', v.pastiCol)}${campo('Pasti con mezza pens.', 'viaggio.pastiMP', v.pastiMP)}</div>
+    </section>`;
+}
+let daEliminare = false;
+function disegnaViaggi() {
+  $('viaggi').innerHTML = `<div><label for="vSel">Viaggio</label><select id="vSel">${D.viaggi.map(v => `<option value="${esc(v.id)}" ${v.id === S.id ? 'selected' : ''}>${esc(v.nome)}</option>`).join('')}</select></div>
+    <div><label for="vNome">Nome del viaggio</label><input type="text" id="vNome" value="${esc(S.nome)}"></div>
+    <button type="button" data-v="nuovo">+ Nuovo</button><button type="button" data-v="duplica">Duplica</button><button type="button" class="x" data-v="elimina">Elimina</button>
+    ${daEliminare ? `<div class="conf">Eliminare «${esc(S.nome)}» per tutti? <button type="button" data-v="si">Sì, elimina</button><button type="button" class="x" data-v="no">No</button></div>` : ''}`;
+}
+$('viaggi').addEventListener('change', e => { if (e.target.id === 'vSel') { S = D.viaggi.find(v => v.id === e.target.value); D.attivo = S.id; daEliminare = false; tutto(); try { localStorage.setItem(LS + '-attivo', S.id); } catch {} } });
+$('viaggi').addEventListener('input', e => { if (e.target.id === 'vNome') { S.nome = e.target.value; const o = $('vSel').selectedOptions[0]; if (o) o.textContent = S.nome; salva(); } });
+$('viaggi').addEventListener('click', e => {
+  const a = e.target.closest('button')?.dataset.v; if (!a) return;
+  if (a === 'nuovo' || a === 'duplica') {
+    const base = a === 'nuovo' ? ESEMPIO() : JSON.parse(JSON.stringify(S));
+    const v = Object.assign(base, {id: nid(), nome: a === 'nuovo' ? 'Nuovo viaggio' : S.nome + ' (copia)', leva: 0});
+    D.viaggi.push(v); S = v; D.attivo = v.id; daEliminare = false; tutto(); salva(); $('vNome').select();
+  } else if (a === 'elimina') { if (D.viaggi.length < 2) { toast('È l\'unico viaggio: creane un altro prima'); return; } daEliminare = true; disegnaViaggi(); }
+  else if (a === 'no') { daEliminare = false; disegnaViaggi(); }
+  else if (a === 'si') { D.viaggi = D.viaggi.filter(v => v !== S); S = D.viaggi[0]; D.attivo = S.id; daEliminare = false; tutto(); salva(); }
+});
+const tutto = () => { disegnaViaggi(); disegnaInput(); disegnaRisultati(); };
+
+// ===== Modifiche =====
+function setPath(path, val) {
+  const k = path.split('.'); let o = S;
+  while (k.length > 1) o = o[k.shift()];
+  o[k[0]] = val;
+}
+$('input').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  const testo = /\.(nome|tratt|base|tipo)$/.test(k);
+  setPath(k, testo ? e.target.value : num(e.target.value));
+  if (k === 'viaggio.giorni' || k === 'viaggio.notti') $('sottotitolo').textContent = `${S.viaggio.giorni} giorni · ${S.viaggio.notti} notti`;
+  disegnaRisultati(); salva();
+});
+$('input').addEventListener('change', e => {
+  const t = e.target;
+  if (t.name === 'alb') { S.albergo = t.value; tutto(); salva(); }
+  else if (t.name === 'bus') { S.bus = t.value; tutto(); salva(); }
+  else if (t.id === 'autoOn') { S.auto.on = t.checked; disegnaRisultati(); salva(); }
+  else if (t.tagName === 'SELECT') disegnaInput();
+});
+$('input').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.add) {
+    const id = nid();
+    if (b.dataset.add === 'alberghi') S.alberghi.push({id, nome: 'Nuovo albergo', tratt: 'col', base: 'camera', p: [0,0,0,0]});
+    if (b.dataset.add === 'pullman') S.pullman.push({id, nome: 'Nuovo pullman', posti: 50, costo: 0});
+    if (b.dataset.add === 'costi') S.costi.push({id, nome: 'Nuova voce', tipo: 'pp', v: 0});
+    if (!S.albergo) S.albergo = S.alberghi[0]?.id; if (!S.bus) S.bus = S.pullman[0]?.id;
+  } else if (b.dataset.del) {
+    const [lista, n] = b.dataset.del.split('.'), voce = S[lista][n];
+    S[lista].splice(n, 1); ultimoTolto = {lista, n: +n, voce};
+    if (S.albergo === voce.id) S.albergo = S.alberghi[0]?.id;
+    if (S.bus === voce.id) S.bus = S.pullman[0]?.id;
+    mostraAnnulla(voce.nome);
+  } else if (b.dataset.modo) S.margine.modo = b.dataset.modo;
+  else if (b.id === 'okEsempio') S.esempio = false;
+  else return;
+  tutto(); salva();
+});
+let ultimoTolto = null;
+function mostraAnnulla(nome) {
+  document.querySelector('.toast')?.remove();
+  const d = document.createElement('div'); d.className = 'toast';
+  d.innerHTML = `Eliminato «${esc(nome)}» <button type="button" style="margin-left:8px;color:inherit;border-color:currentColor;min-height:36px">Annulla</button>`;
+  d.querySelector('button').onclick = () => { const u = ultimoTolto; if (u) { S[u.lista].splice(u.n, 0, u.voce); ultimoTolto = null; tutto(); salva(); } d.remove(); };
+  document.body.append(d); setTimeout(() => d.remove(), 6000);
+}
+$('ris').addEventListener('input', e => {
+  if (e.target.id !== 'leva') return;
+  S.leva = num(e.target.value);
+  const fuoco = document.activeElement === e.target;
+  disegnaRisultati(); if (fuoco) $('leva').focus(); salva();
+});
+$('ris').addEventListener('click', async e => {
+  const id = e.target.id;
+  if (id === 'levaZero') { S.leva = 0; disegnaRisultati(); salva(); }
+  if (id === 'copia') {
+    const r = calcola();
+    const t = [`${S.nome}: ${S.viaggio.giorni} giorni / ${S.viaggio.notti} notti`, `Albergo: ${r.h?.nome || '-'}`, `Pullman: ${r.b?.nome || '-'} (${r.totPers}/${r.posti} posti)`,
+      ...r.righe.filter(x => x.n).map(x => `${x.t}: ${fmt(x.prezzo)} a persona (margine ${fmt(x.marg)})`), `Margine totale: ${fmt(r.margTot)}`].join('\n');
+    try { await navigator.clipboard.writeText(t); toast('Riepilogo copiato'); } catch { toast('Copia non riuscita'); }
+  }
+  if (id === 'esporta') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type: 'application/json'}));
+    a.download = (S.nome || 'viaggio').replace(/[^\w\- ]+/g, '').trim().replace(/ +/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  if (id === 'importa') $('fileIn').click();
+});
+$('fileIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.alberghi) || !Array.isArray(d.pullman)) throw 0; const v = nuovoDa(d); v.id = nid(); D.viaggi.push(v); S = v; D.attivo = v.id; tutto(); salva(); toast('Viaggio aggiunto: ' + v.nome); }
+  catch { toast('File non valido'); }
+  e.target.value = '';
+});
+
+// ===== Salvataggio =====
+let timer = null;
+const stato = t => $('stato').innerHTML = t;
+const ora = () => new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+function salva() {
+  try { localStorage.setItem(LS, JSON.stringify(D)); } catch {}
+  if (!SUPA_URL) { stato(`Salvato su questo dispositivo alle <b>${ora()}</b>`); return; }
+  stato('Modifiche da salvare…');
+  clearTimeout(timer); timer = setTimeout(salvaRemoto, 1200);
+}
+async function rpc(fn, body) {
+  const r = await fetch(`${SUPA_URL}/rest/v1/rpc/${fn}`, {method: 'POST', headers: {apikey: SUPA_KEY, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function salvaRemoto() {
+  try {
+    const nv = await rpc('prezzi_salva', {p_pin: pin, p_dati: D, p_versione: versione});
+    if (nv === -1) { toast('Qualcun altro ha modificato i dati: li ricarico'); await caricaRemoto(); return; }
+    versione = nv; stato(`Salvato per tutti alle <b>${ora()}</b>`);
+  } catch { stato('<b style="color:var(--red)">Non salvato</b>: controlla la connessione'); }
+}
+async function caricaRemoto() {
+  const r = await rpc('prezzi_leggi', {p_pin: pin});
+  if (r === null) return false;
+  usaDati(r.dati); scegliAttivo();
+  versione = r.versione || 0; tutto(); stato(`Dati condivisi, aggiornati da tutti`); return true;
+}
+function scegliAttivo() { try { const a = localStorage.getItem(LS + '-attivo'); const v = D.viaggi.find(x => x.id === a); if (v) { S = v; D.attivo = a; } } catch {} }
+async function avvio() {
+  try { usaDati(JSON.parse(localStorage.getItem(LS))); } catch {}
+  scegliAttivo();
+  if (!SUPA_URL) { tutto(); stato('Dati salvati solo su questo dispositivo'); return; }
+  try { pin = localStorage.getItem(LS + '-pin') || ''; } catch {}
+  tutto();
+  if (pin && await caricaRemoto().catch(() => false)) return;
+  $('pin').hidden = false; $('pinIn').focus();
+}
+$('pinForm').addEventListener('submit', async e => {
+  e.preventDefault(); pin = $('pinIn').value.trim();
+  let ok = false; try { ok = await caricaRemoto(); } catch {}
+  if (!ok) { $('pinErr').hidden = false; return; }
+  try { localStorage.setItem(LS + '-pin', pin); } catch {}
+  $('pin').hidden = true;
+});
+avvio();
+}
+</script>
+</body>
+</html>
