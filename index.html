@@ -206,7 +206,7 @@ function calcola() {
   }
   const busC = b ? num(b.costo) : 0, autoC = S.auto.on ? num(S.auto.costo) : 0;
   const costoGrat = grat * (notte[1] * notti + pastiTot + pp);
-  const condivisi = busC + autoC + fissi + costoGrat;
+  const condivisi = busC + autoC + fissi;
   const quota = paganti ? condivisi / paganti : 0;
   const m = S.margine, leva = num(S.leva);
   const scB = h ? Math.min(100, num(h.scontoBimbi)) : 0;
@@ -230,8 +230,9 @@ function calcola() {
   const costoBmed = nB ? conB.reduce((a, x) => a + x.costoB * x.b, 0) / nB : righe[1].costoB;
   const costoBmax = nB ? Math.max(...conB.map(x => x.costoB)) : costoBmed;
   const incasso = righe.reduce((a, r) => a + r.prezzo * r.a, 0) + pb * nB;
-  const costoTot = righe.reduce((a, r) => a + r.costo * r.a + r.costoB * r.b, 0);
-  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, scB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoTot, margTot: incasso - costoTot};
+  const costoPag = righe.reduce((a, r) => a + r.costo * r.a + r.costoB * r.b, 0);
+  const costoTot = costoPag + costoGrat;
+  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, scB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoPag, costoTot, avanzo: incasso - costoPag, margTot: incasso - costoTot};
 }
 
 // ===== Pannello risultati =====
@@ -273,7 +274,10 @@ function disegnaRisultati() {
     <div class="meter ${over ? 'over' : ''}"><i style="width:${Math.min(100, r.posti ? r.totPers / r.posti * 100 : 0)}%"></i></div>
     <div class="kv">
       <span>Incasso totale</span><b>${fmt(r.incasso)}</b>
-      <span>Costi totali</span><b>${fmt(r.costoTot)}</b>
+      <span>Costi dei paganti</span><b>${fmt(r.costoPag)}</b>
+      ${r.grat ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
+      <span>Gratuità: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}
+      <span>Margine che resta</span><b>${fmt(r.margTot)}</b>
       <span>Pasti fuori (${r.h?.tratt === 'mp' ? 'mezza pensione' : 'solo colazione'})</span><b>${r.pasti}</b>
     </div>
     <div class="leva dett">
@@ -286,7 +290,7 @@ function disegnaRisultati() {
         ${r.busC ? `<span>Pullman: ${fmt(r.busC)} ÷ ${r.paganti}</span><b>${eur2.format(r.busC / r.paganti)}</b>` : ''}
         ${r.autoC ? `<span>Auto in più: ${fmt(r.autoC)} ÷ ${r.paganti}</span><b>${eur2.format(r.autoC / r.paganti)}</b>` : ''}
         ${r.vociFisse.map(x => `<span>${esc(x.nome)}: ${fmt(x.v)} ÷ ${r.paganti}</span><b>${eur2.format(x.v / r.paganti)}</b>`).join('')}
-        ${r.costoGrat ? `<span>Gratuità (${r.grat}): ${fmt(r.costoGrat)} ÷ ${r.paganti}</span><b>${eur2.format(r.costoGrat / r.paganti)}</b>` : ''}` : ''}
+` : ''}
       </div>
       <div class="tot2"><span>Totale costo a persona</span><b>${eur2.format(r.righe[1].costo)}</b></div>
       <p class="nota mut">Le spese per il gruppo sono divise tra ${r.paganti} paganti. Nelle altre camere cambia solo la riga dell'albergo.</p>
@@ -323,7 +327,7 @@ function disegnaInput() {
       <p class="nota" style="margin:14px 0 6px">Di cui bambini (sono già contati nelle camere; da 0 a 2 anni non si contano):</p>
       <div class="riga g4">${[1,2,3].map(i => campo('Bambini in ' + TIPI[i].toLowerCase(), `bambini.${i}`, (S.bambini || [])[i] || 0)).join('')}<div></div></div>
       <div class="riga g2" style="margin-top:10px">${campo('Gratuità (persone)', 'grat', S.grat)}<div></div></div>
-      <p class="nota">Il numero di camere conta i paganti. Le gratuità sono persone in più: costano come una persona in doppia e la loro spesa si divide tra i paganti.</p>
+      <p class="nota">Il numero di camere conta i paganti. Le gratuità sono persone in più: costano come una persona in doppia e si pagano con l'avanzo, quindi abbassano il margine totale ma non il prezzo dei paganti.</p>
     </section>
 
     <section class="card"><h2>Pullman</h2>
