@@ -57,9 +57,10 @@ button.x{border-color:var(--line);color:var(--mut);padding:8px 12px}
 .testa input[type=text]{font-weight:600}
 .radio{width:26px;height:26px;flex:none;accent-color:var(--ink)}
 .lista{display:grid;gap:10px;margin-bottom:12px}
-.costo{display:grid;grid-template-columns:minmax(0,1fr) 170px 110px 44px;grid-template-areas:"n t v d";gap:8px;align-items:center}
-.costo>:nth-child(1){grid-area:n}.costo>:nth-child(2){grid-area:t}.costo>:nth-child(3){grid-area:v}.costo>:nth-child(4){grid-area:d}
-@media(max-width:600px){.costo{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;grid-template-areas:"n n d" "t v v";padding-bottom:10px;border-bottom:1px solid var(--line)}}
+.costo{display:grid;grid-template-columns:30px minmax(0,1fr) 170px 110px 44px;grid-template-areas:"c n t v d";gap:8px;align-items:center}
+.costo.off>:not(.radio):not(.del){opacity:.5}
+.costo>:nth-child(1){grid-area:c}.costo>:nth-child(2){grid-area:n}.costo>:nth-child(3){grid-area:t}.costo>:nth-child(4){grid-area:v}.costo>:nth-child(5){grid-area:d}
+@media(max-width:600px){.costo{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 44px;grid-template-areas:"c n n d" "t t v v";padding-bottom:10px;border-bottom:1px solid var(--line)}}
 button.del{width:44px;height:44px;min-height:44px;padding:0;flex:none;border:0;border-radius:50%;background:light-dark(#fde4e1,#4a1f1b);color:light-dark(#b8170e,#ff8a80);font-size:18px;line-height:1}
 button.del:hover{background:light-dark(#fbcfca,#5e2620)}
 .nota{font-size:14px;color:var(--mut);margin:8px 0 0}
@@ -96,6 +97,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--rbar);margin:6px 0 0
 .meter i{display:block;height:100%;background:var(--rbar)}
 .meter.over i{background:var(--red)}
 details{font-size:14px;color:var(--rmut)}
+.dett h3{font-size:17px;margin-bottom:10px}.dett .kv span{overflow-wrap:anywhere}
+.tot2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:2px solid var(--rink);margin-top:10px;padding-top:10px;font-weight:600}
+.tot2 b{font:700 clamp(26px,6vw,34px)/1 "Inter Tight",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
 summary{cursor:pointer;min-height:32px;color:var(--rink);font-weight:600}
 #ris .err{font-size:15px}
 .azioni{display:flex;flex-wrap:wrap;gap:8px}
@@ -192,7 +196,14 @@ function calcola() {
   const pasti = h && h.tratt === 'mp' ? num(v.pastiMP) : num(v.pastiCol);
   const pastiTot = pasti * num(v.costoPasto);
   let pp = 0, fissi = 0;
-  for (const c of S.costi) { const x = num(c.v); if (c.tipo === 'pp') pp += x; else if (c.tipo === 'ppn') pp += x * notti; else fissi += x; }
+  const voci = [], vociFisse = [];
+  for (const c of S.costi) {
+    if (c.on === false) continue;
+    const x = num(c.v);
+    if (c.tipo === 'pp') { pp += x; voci.push({nome: c.nome, v: x, nota: ''}); }
+    else if (c.tipo === 'ppn') { pp += x * notti; voci.push({nome: c.nome, v: x * notti, nota: `${fmtIn(x)} € × ${notti} notti`}); }
+    else { fissi += x; vociFisse.push({nome: c.nome, v: x}); }
+  }
   const busC = b ? num(b.costo) : 0, autoC = S.auto.on ? num(S.auto.costo) : 0;
   const costoGrat = grat * (notte[1] * notti + pastiTot + pp);
   const condivisi = busC + autoC + fissi + costoGrat;
@@ -220,7 +231,7 @@ function calcola() {
   const costoBmax = nB ? Math.max(...conB.map(x => x.costoB)) : costoBmed;
   const incasso = righe.reduce((a, r) => a + r.prezzo * r.a, 0) + pb * nB;
   const costoTot = righe.reduce((a, r) => a + r.costo * r.a + r.costoB * r.b, 0);
-  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, nB, scB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoTot, margTot: incasso - costoTot};
+  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, scB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoTot, margTot: incasso - costoTot};
 }
 
 // ===== Pannello risultati =====
@@ -265,15 +276,21 @@ function disegnaRisultati() {
       <span>Costi totali</span><b>${fmt(r.costoTot)}</b>
       <span>Pasti fuori (${r.h?.tratt === 'mp' ? 'mezza pensione' : 'solo colazione'})</span><b>${r.pasti}</b>
     </div>
-    <details><summary>Come è fatto il costo a persona</summary>
-      <div class="kv" style="margin-top:8px">
-        <span>Albergo, ${r.notti} notti (in doppia)</span><b>${eur2.format(r.righe[1].hotel)}</b>
+    <div class="leva dett">
+      <h3>Costo a persona, in doppia</h3>
+      <div class="kv">
+        <span>Albergo: ${eur2.format(r.righe[1].hotel / (r.notti || 1))} × ${r.notti} notti</span><b>${eur2.format(r.righe[1].hotel)}</b>
         <span>Pasti: ${r.pasti} × ${eur2.format(num(S.viaggio.costoPasto))}</span><b>${eur2.format(r.pastiTot)}</b>
-        <span>Altri costi a persona</span><b>${eur2.format(r.pp)}</b>
-        <span>Quota spese comuni</span><b>${eur2.format(r.quota)}</b>
+        ${r.voci.map(x => `<span>${esc(x.nome)}${x.nota ? ': ' + esc(x.nota) : ''}</span><b>${eur2.format(x.v)}</b>`).join('')}
+        ${r.paganti ? `
+        ${r.busC ? `<span>Pullman: ${fmt(r.busC)} ÷ ${r.paganti}</span><b>${eur2.format(r.busC / r.paganti)}</b>` : ''}
+        ${r.autoC ? `<span>Auto in più: ${fmt(r.autoC)} ÷ ${r.paganti}</span><b>${eur2.format(r.autoC / r.paganti)}</b>` : ''}
+        ${r.vociFisse.map(x => `<span>${esc(x.nome)}: ${fmt(x.v)} ÷ ${r.paganti}</span><b>${eur2.format(x.v / r.paganti)}</b>`).join('')}
+        ${r.costoGrat ? `<span>Gratuità (${r.grat}): ${fmt(r.costoGrat)} ÷ ${r.paganti}</span><b>${eur2.format(r.costoGrat / r.paganti)}</b>` : ''}` : ''}
       </div>
-      <p class="nota mut">Spese comuni = pullman ${fmt(r.busC)}${r.autoC ? ' + auto ' + fmt(r.autoC) : ''} + costi fissi ${fmt(r.fissi)} + ${r.grat} gratuità ${fmt(r.costoGrat)} = ${fmt(r.condivisi)}, divise tra ${r.paganti} paganti.</p>
-    </details>
+      <div class="tot2"><span>Totale costo a persona</span><b>${eur2.format(r.righe[1].costo)}</b></div>
+      <p class="nota mut">Le spese per il gruppo sono divise tra ${r.paganti} paganti. Nelle altre camere cambia solo la riga dell'albergo.</p>
+    </div>
     <div class="azioni"><button type="button" id="copia">Copia riepilogo</button><button type="button" id="esporta">Scarica questo viaggio</button><button type="button" id="importa">Carica viaggio da file</button></div>`;
   if (tieni && $('bBox')) { const nota = $('pbNota').textContent, prop = $('pbProp').hidden; $('bBox').replaceWith(tieni); $('pbNota').textContent = nota; $('pbProp').hidden = prop; $('pbIn').focus(); }
 }
@@ -326,14 +343,15 @@ function disegnaInput() {
 
     <section class="card"><h2>Pasti e altri costi</h2>
       <div class="riga g2">${campo('Costo medio di un pasto, a persona €', 'viaggio.costoPasto', v.costoPasto)}<div></div></div>
-      <p class="nota">Pasti fuori: ${esc(v.pastiCol)} con solo colazione, ${esc(v.pastiMP)} con mezza pensione (si cambiano in «Viaggio»).</p>
+      <p class="nota">La spunta a sinistra di ogni costo dice se è incluso: toglila per escluderlo senza cancellarlo (es. il battello). Pasti fuori: ${esc(v.pastiCol)} con solo colazione, ${esc(v.pastiMP)} con mezza pensione (si cambiano in «Viaggio»).</p>
       <div class="lista" style="margin-top:14px">${S.costi.map((c, n) => `
-        <div class="costo">
+        <div class="costo ${c.on === false ? 'off' : ''}">
+          <input type="checkbox" class="radio" data-on="${n}" ${c.on === false ? '' : 'checked'} aria-label="Incluso nel prezzo" title="Incluso">
           <input type="text" data-k="costi.${n}.nome" value="${esc(c.nome)}" aria-label="Voce di costo">
           <select data-k="costi.${n}.tipo" aria-label="Tipo di costo">
             <option value="pp" ${c.tipo === 'pp' ? 'selected' : ''}>a persona</option>
             <option value="ppn" ${c.tipo === 'ppn' ? 'selected' : ''}>a persona a notte</option>
-            <option value="fisso" ${c.tipo === 'fisso' ? 'selected' : ''}>fisso, per il gruppo</option></select>
+            <option value="fisso" ${c.tipo === 'fisso' ? 'selected' : ''}>per il gruppo</option></select>
           <input type="text" class="num" inputmode="decimal" data-k="costi.${n}.v" value="${esc(fmtIn(c.v))}" aria-label="Importo in euro">
           <button type="button" class="del" data-del="costi.${n}" aria-label="Elimina voce">✕</button>
         </div>`).join('')}</div>
@@ -391,6 +409,7 @@ $('input').addEventListener('change', e => {
   if (t.name === 'alb') { S.albergo = t.value; tutto(); salva(); }
   else if (t.name === 'bus') { S.bus = t.value; tutto(); salva(); }
   else if (t.id === 'autoOn') { S.auto.on = t.checked; disegnaRisultati(); salva(); }
+  else if (t.dataset.on !== undefined) { S.costi[t.dataset.on].on = t.checked; t.closest('.costo').classList.toggle('off', !t.checked); disegnaRisultati(); salva(); }
   else if (t.tagName === 'SELECT') disegnaInput();
 });
 $('input').addEventListener('click', e => {
