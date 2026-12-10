@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Calcolo prezzi viaggio</title>
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d4e7a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icona-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Prezzi viaggio">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -483,13 +488,16 @@ async function avvio() {
   if (!SUPA_URL) { tutto(); stato('Dati salvati solo su questo dispositivo'); return; }
   try { pin = localStorage.getItem(LS + '-pin') || ''; utente = localStorage.getItem(LS + '-utente') || ''; } catch {}
   tutto();
-  if (pin && utente && await caricaRemoto().catch(() => false)) return;
+  if (pin && utente) {
+    try { if (await caricaRemoto()) return; }
+    catch { stato('<b style="color:var(--red)">Senza connessione</b>: i prezzi arrivano dal database, riapri quando hai internet'); return; }
+  }
   $('pin').hidden = false; $('utIn').value = utente; (utente ? $('pinIn') : $('utIn')).focus();
 }
 $('pinForm').addEventListener('submit', async e => {
   e.preventDefault(); pin = $('pinIn').value.trim(); utente = $('utIn').value.trim();
-  let ok = false; try { ok = await caricaRemoto(); } catch {}
-  if (!ok) { $('pinErr').hidden = false; return; }
+  let ok = false, rete = true; try { ok = await caricaRemoto(); } catch { rete = false; }
+  if (!ok) { $('pinErr').textContent = rete ? 'Utente o PIN sbagliato, riprova.' : 'Nessuna connessione a internet, riprova.'; $('pinErr').hidden = false; return; }
   try { localStorage.setItem(LS + '-pin', pin); localStorage.setItem(LS + '-utente', utente); } catch {}
   $('pin').hidden = true;
 });
@@ -498,6 +506,7 @@ $('esci').addEventListener('click', () => {
   location.reload();
 });
 avvio();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 </body>
