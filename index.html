@@ -75,6 +75,8 @@ th{font-size:13px;color:var(--rmut);font-weight:500;text-align:right;padding:4px
 th:first-child,td:first-child{text-align:left;padding-left:0}
 td{text-align:right;padding:9px 0 9px 8px;border-top:1px solid var(--rline);white-space:nowrap}
 td.p{font:700 22px "Inter Tight",sans-serif}
+td:first-child{white-space:normal}
+@media(max-width:440px){td.p{font-size:19px}td,th{padding-left:6px}#ris{padding:16px 14px}}
 td .q{display:block;font-size:13px;color:var(--rmut);font-weight:400}
 .neg{color:var(--rneg)}
 .leva{background:var(--rleva);border-radius:12px;padding:14px}
@@ -148,6 +150,8 @@ const ESEMPIO = () => ({
   auto: {on: false, costo: 0, posti: 0},
   costi: [],
   camere: [6, 22, 8, 3],
+  bambini: [0, 0, 0, 0],
+  bimbo: {sconto: 30, prezzo: null},
   grat: 0,
   margine: {modo: 'pct', pct: 10, eur: 0},
   leva: 0
@@ -189,37 +193,58 @@ function calcola() {
   const condivisi = busC + autoC + fissi + costoGrat;
   const quota = paganti ? condivisi / paganti : 0;
   const m = S.margine, leva = num(S.leva);
+  const scB = h ? Math.min(100, num(h.scontoBimbi)) : 0;
+  const bimbiIn = (S.bambini || [0,0,0,0]).map(num);
+  const maxB = cam.map((c, i) => c * (OCC[i] - 1));
+  const bimbi = bimbiIn.map((x, i) => Math.max(0, Math.min(x, maxB[i])));
   const righe = TIPI.map((t, i) => {
     const hotel = notte[i] * notti;
     const costo = hotel + pastiTot + pp + quota;
+    const costoB = hotel * (1 - scB / 100) + pastiTot + pp + quota;
     const sugg = m.modo === 'pct' ? costo * (1 + num(m.pct) / 100) : costo + num(m.eur);
     const prezzo = Math.round(sugg * (1 + leva / 100));
-    return {t, i, n: pers[i], camere: cam[i], hotel, costo, sugg, prezzo, marg: prezzo - costo, manca: !!h && pers[i] > 0 && !(num(h.p[i]) > 0)};
+    return {t, i, n: pers[i], b: bimbi[i], a: pers[i] - bimbi[i], troppi: bimbiIn[i] > maxB[i], maxB: maxB[i], camere: cam[i], hotel, costo, costoB, sugg, prezzo, marg: prezzo - costo, manca: !!h && pers[i] > 0 && !(num(h.p[i]) > 0)};
   });
-  const incasso = righe.reduce((a, r) => a + r.prezzo * r.n, 0);
-  const costoTot = righe.reduce((a, r) => a + r.costo * r.n, 0);
-  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, incasso, costoTot, margTot: incasso - costoTot};
+  const nB = bimbi.reduce((a, x) => a + x, 0);
+  const conB = righe.filter(x => x.b > 0);
+  const baseB = nB ? conB.reduce((a, x) => a + x.prezzo * x.b, 0) / nB : righe[1].prezzo;
+  const pbProp = Math.round(baseB * (1 - num(S.bimbo?.sconto) / 100));
+  const manuale = S.bimbo && S.bimbo.prezzo !== null && S.bimbo.prezzo !== '' && S.bimbo.prezzo !== undefined;
+  const pb = manuale ? num(S.bimbo.prezzo) : pbProp;
+  const costoBmed = nB ? conB.reduce((a, x) => a + x.costoB * x.b, 0) / nB : righe[1].costoB;
+  const costoBmax = nB ? Math.max(...conB.map(x => x.costoB)) : costoBmed;
+  const incasso = righe.reduce((a, r) => a + r.prezzo * r.a, 0) + pb * nB;
+  const costoTot = righe.reduce((a, r) => a + r.costo * r.a + r.costoB * r.b, 0);
+  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, nB, scB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoTot, margTot: incasso - costoTot};
 }
 
 // ===== Pannello risultati =====
 function disegnaRisultati() {
   const r = calcola(), l = num(S.leva);
+  const tieni = document.activeElement?.id === 'pbIn' ? $('bBox') : null;
   const over = !!r.b && r.totPers > r.posti;
   const errori = [];
   if (!r.h) errori.push('Aggiungi almeno un albergo.');
   if (!r.b) errori.push('Aggiungi almeno un pullman.');
   if (over) errori.push(`Siete ${r.totPers} persone ma ci sono ${r.posti} posti: ne mancano ${r.totPers - r.posti}. Scegli un pullman più grande o aggiungi l'auto in più.`);
+  r.righe.filter(x => x.troppi).forEach(x => errori.push(`Troppi bambini in ${x.t.toLowerCase()}: al massimo ${x.maxB}, serve almeno un adulto per camera.`));
+  if (r.nB && r.pb < r.costoBmax) errori.push(`Il prezzo bambino (${fmt(r.pb)}) è sotto il costo di un bambino (fino a ${fmt(r.costoBmax)}).`);
   r.righe.filter(x => x.manca).forEach(x => errori.push(`L'albergo scelto non ha il prezzo della ${x.t.toLowerCase()}.`));
   const mpct = r.costoTot ? r.margTot / r.costoTot * 100 : 0;
   $('ris').innerHTML = `
     <div class="tot"><div><h2>Margine totale</h2><small>${r.paganti} paganti · margine ${mpct.toFixed(1).replace('.', ',')}% sul costo</small></div>
       <div class="n ${r.margTot < 0 ? 'neg' : ''}">${fmt(r.margTot)}</div></div>
     ${errori.map(e => `<div class="err">${esc(e)}</div>`).join('')}
-    <table><thead><tr><th>Camera</th><th>Costo a pers.</th><th>Prezzo</th><th>Margine a pers.</th></tr></thead><tbody>
-    ${r.righe.map(x => `<tr><td>${x.t}<span class="q">${x.camere} cam. · ${x.n} pers.</span></td>
+    <table><thead><tr><th>Camera</th><th>Costo<br>a pers.</th><th>Prezzo</th><th>Margine<br>a pers.</th></tr></thead><tbody>
+    ${r.righe.map(x => `<tr><td>${x.t}<span class="q">${x.camere} cam. · ${x.b ? `${x.a} adulti + ${x.b} bamb.` : `${x.n} pers.`}</span></td>
       <td>${fmt(x.costo)}</td><td class="p">${fmt(x.prezzo)}</td>
       <td class="${x.marg < 0 ? 'neg' : ''}">${fmt(x.marg)}</td></tr>`).join('')}
+    ${r.nB ? `<tr><td>Bambino<span class="q">${r.nB} bambini</span></td><td>${fmt(r.costoBmed)}</td><td class="p">${fmt(r.pb)}</td><td class="${r.pb - r.costoBmed < 0 ? 'neg' : ''}">${fmt(r.pb - r.costoBmed)}</td></tr>` : ''}
     </tbody></table>
+    ${r.nB ? `<div class="leva" id="bBox"><div class="top"><div style="flex:1"><label for="pbIn" class="mut" style="margin:0">Prezzo bambino €</label>
+        <input type="text" class="num" id="pbIn" inputmode="decimal" value="${esc(fmtIn(r.pb))}" style="max-width:160px;margin-top:4px"></div>
+        <button id="pbProp" type="button" ${r.manuale ? '' : 'hidden'}>Usa il proposto</button></div>
+      <p class="nota mut" id="pbNota">${r.manuale ? 'Prezzo scritto a mano. ' : ''}Proposto: ${fmt(r.pbProp)} (prezzo adulto −${fmtIn(num(S.bimbo?.sconto))}%)</p></div>` : ''}
     <div class="leva">
       <div class="top"><div><label for="leva" class="mut" style="margin:0">Ritocca tutti i prezzi</label><span class="v">${l > 0 ? '+' : ''}${fmtIn(l)}%</span></div>
         <button id="levaZero" type="button">Torna al consigliato</button></div>
@@ -245,6 +270,7 @@ function disegnaRisultati() {
       <p class="nota mut">Spese comuni = pullman ${fmt(r.busC)}${r.autoC ? ' + auto ' + fmt(r.autoC) : ''} + costi fissi ${fmt(r.fissi)} + ${r.grat} gratuità ${fmt(r.costoGrat)} = ${fmt(r.condivisi)}, divise tra ${r.paganti} paganti.</p>
     </details>
     <div class="azioni"><button type="button" id="copia">Copia riepilogo</button><button type="button" id="esporta">Scarica questo viaggio</button><button type="button" id="importa">Carica viaggio da file</button></div>`;
+  if (tieni && $('bBox')) { const nota = $('pbNota').textContent, prop = $('pbProp').hidden; $('bBox').replaceWith(tieni); $('pbNota').textContent = nota; $('pbProp').hidden = prop; $('pbIn').focus(); }
 }
 
 // ===== Pannello dati =====
@@ -265,12 +291,15 @@ function disegnaInput() {
             <div><label>I prezzi sono</label><select data-k="alberghi.${n}.base"><option value="camera" ${h.base === 'camera' ? 'selected' : ''}>a camera, per notte</option><option value="persona" ${h.base === 'persona' ? 'selected' : ''}>a persona, per notte</option></select></div>
           </div>
           <div class="riga g4">${TIPI.map((t, i) => campo(t + ' €', `alberghi.${n}.p.${i}`, h.p[i])).join('')}</div>
+          <div class="riga g2">${campo('Sconto bambini dell\'albergo %', `alberghi.${n}.scontoBimbi`, h.scontoBimbi || 0)}<div></div></div>
         </div>`).join('')}</div>
       <button type="button" data-add="alberghi">+ Aggiungi albergo</button>
     </section>
 
     <section class="card"><h2>Camere e persone</h2>
       <div class="riga g4">${TIPI.map((t, i) => campo(t, `camere.${i}`, S.camere[i])).join('')}</div>
+      <p class="nota" style="margin:14px 0 6px">Di cui bambini (sono già contati nelle camere; da 0 a 2 anni non si contano):</p>
+      <div class="riga g4">${[1,2,3].map(i => campo('Bambini in ' + TIPI[i].toLowerCase(), `bambini.${i}`, (S.bambini || [])[i] || 0)).join('')}<div></div></div>
       <div class="riga g2" style="margin-top:10px">${campo('Gratuità (persone)', 'grat', S.grat)}<div></div></div>
       <p class="nota">Il numero di camere conta i paganti. Le gratuità sono persone in più: costano come una persona in doppia e la loro spesa si divide tra i paganti.</p>
     </section>
@@ -310,7 +339,8 @@ function disegnaInput() {
       <div class="seg" role="group" aria-label="Tipo di margine">
         <button type="button" data-modo="pct" aria-pressed="${S.margine.modo === 'pct'}">% sul costo</button>
         <button type="button" data-modo="eur" aria-pressed="${S.margine.modo === 'eur'}">€ fissi a persona</button></div>
-      <div class="riga g2" style="margin-top:12px">${S.margine.modo === 'pct' ? campo('Margine %', 'margine.pct', S.margine.pct) : campo('Euro in più a persona', 'margine.eur', S.margine.eur)}<div></div></div>
+      <div class="riga g2" style="margin-top:12px">${S.margine.modo === 'pct' ? campo('Margine %', 'margine.pct', S.margine.pct) : campo('Euro in più a persona', 'margine.eur', S.margine.eur)}${campo('Sconto bambino proposto %', 'bimbo.sconto', S.bimbo?.sconto ?? 30)}</div>
+      <p class="nota">Il prezzo del bambino lo propone l'app con questo sconto; nel riquadro dei prezzi si può scrivere a mano.</p>
     </section>
 
     <section class="card"><h2>Viaggio</h2>
@@ -386,6 +416,7 @@ function mostraAnnulla(nome) {
   document.body.append(d); setTimeout(() => d.remove(), 6000);
 }
 $('ris').addEventListener('input', e => {
+  if (e.target.id === 'pbIn') { const v = e.target.value.trim(); S.bimbo = S.bimbo || {sconto: 30}; S.bimbo.prezzo = v === '' ? null : num(v); disegnaRisultati(); salva(); return; }
   if (e.target.id !== 'leva') return;
   S.leva = num(e.target.value);
   const fuoco = document.activeElement === e.target;
@@ -394,10 +425,11 @@ $('ris').addEventListener('input', e => {
 $('ris').addEventListener('click', async e => {
   const id = e.target.id;
   if (id === 'levaZero') { S.leva = 0; disegnaRisultati(); salva(); }
+  if (id === 'pbProp') { S.bimbo.prezzo = null; disegnaRisultati(); salva(); }
   if (id === 'copia') {
     const r = calcola();
     const t = [`${S.nome}: ${S.viaggio.giorni} giorni / ${S.viaggio.notti} notti`, `Albergo: ${r.h?.nome || '-'}`, `Pullman: ${r.b?.nome || '-'} (${r.totPers}/${r.posti} posti)`,
-      ...r.righe.filter(x => x.n).map(x => `${x.t}: ${fmt(x.prezzo)} a persona (margine ${fmt(x.marg)})`), `Margine totale: ${fmt(r.margTot)}`].join('\n');
+      ...r.righe.filter(x => x.n).map(x => `${x.t}: ${fmt(x.prezzo)} a persona (margine ${fmt(x.marg)})`), ...(r.nB ? [`Bambino: ${fmt(r.pb)} (${r.nB} bambini)`] : []), `Margine totale: ${fmt(r.margTot)}`].join('\n');
     try { await navigator.clipboard.writeText(t); toast('Riepilogo copiato'); } catch { toast('Copia non riuscita'); }
   }
   if (id === 'esporta') {
