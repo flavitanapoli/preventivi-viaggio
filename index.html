@@ -57,10 +57,12 @@ button.x{border-color:var(--line);color:var(--mut);padding:8px 12px}
 .testa input[type=text]{font-weight:600}
 .radio{width:26px;height:26px;flex:none;accent-color:var(--ink)}
 .lista{display:grid;gap:10px;margin-bottom:12px}
-.costo{display:grid;grid-template-columns:30px minmax(0,1fr) 170px 110px 44px;grid-template-areas:"c n t v d";gap:8px;align-items:center}
+.costo{display:grid;grid-template-columns:30px minmax(0,1fr) 140px 90px 90px 44px;grid-template-areas:"c n t v g d";gap:8px;align-items:end}
+.og label{font-size:12px;margin:0 0 2px;white-space:nowrap}
+@media(max-width:600px){.og{display:flex;align-items:center;justify-content:flex-end;gap:10px}.og label{font-size:14px;margin:0}.og input{max-width:110px}}
 .costo.off>:not(.radio):not(.del){opacity:.5}
-.costo>:nth-child(1){grid-area:c}.costo>:nth-child(2){grid-area:n}.costo>:nth-child(3){grid-area:t}.costo>:nth-child(4){grid-area:v}.costo>:nth-child(5){grid-area:d}
-@media(max-width:600px){.costo{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 44px;grid-template-areas:"c n n d" "t t v v";padding-bottom:10px;border-bottom:1px solid var(--line)}}
+.costo>:nth-child(1){grid-area:c}.costo>:nth-child(2){grid-area:n}.costo>:nth-child(3){grid-area:t}.costo>:nth-child(4){grid-area:v}.costo>:nth-child(5){grid-area:g}.costo>:nth-child(6){grid-area:d}
+@media(max-width:600px){.costo{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 44px;grid-template-areas:"c n n d" "t t v v" "g g g g";padding-bottom:10px;border-bottom:1px solid var(--line)}}
 button.del{width:44px;height:44px;min-height:44px;padding:0;flex:none;border:0;border-radius:50%;background:light-dark(#fde4e1,#4a1f1b);color:light-dark(#b8170e,#ff8a80);font-size:18px;line-height:1}
 button.del:hover{background:light-dark(#fbcfca,#5e2620)}
 .nota{font-size:14px;color:var(--mut);margin:8px 0 0}
@@ -200,8 +202,8 @@ function calcola() {
   for (const c of S.costi) {
     if (c.on === false) continue;
     const x = num(c.v);
-    if (c.tipo === 'pp') { pp += x; voci.push({nome: c.nome, v: x, nota: ''}); }
-    else if (c.tipo === 'ppn') { pp += x * notti; voci.push({nome: c.nome, v: x * notti, nota: `${fmtIn(x)} € × ${notti} notti`}); }
+    if (c.tipo === 'pp') { pp += x; voci.push({nome: c.nome, v: x, nota: '', ogni: Math.floor(num(c.ogni))}); }
+    else if (c.tipo === 'ppn') { pp += x * notti; voci.push({nome: c.nome, v: x * notti, nota: `${fmtIn(x)} € × ${notti} notti`, ogni: Math.floor(num(c.ogni))}); }
     else { fissi += x; vociFisse.push({nome: c.nome, v: x}); }
   }
   const busC = b ? num(b.costo) : 0, autoC = S.auto.on ? num(S.auto.costo) : 0;
@@ -234,8 +236,10 @@ function calcola() {
   const ogni = h ? Math.max(0, Math.floor(num(h.gratOgni))) : 0;
   const gratH = ogni ? Math.floor(totPers / (ogni + 1)) : 0;
   const rispH = gratH * notte[1] * notti;
-  const costoTot = costoPag + costoGrat - rispH;
-  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, scB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoPag, costoTot, ogni, gratH, rispH, avanzo: incasso - costoPag + rispH, margTot: incasso - costoTot};
+  const gratVoci = voci.filter(x => x.ogni > 0).map(x => { const n = Math.floor(totPers / (x.ogni + 1)); return {nome: x.nome, ogni: x.ogni, n, v: x.v, risp: n * x.v}; });
+  const rispV = gratVoci.reduce((a, x) => a + x.risp, 0);
+  const costoTot = costoPag + costoGrat - rispH - rispV;
+  return {h, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, scB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoPag, costoTot, ogni, gratH, rispH, gratVoci, avanzo: incasso - costoPag + rispH + rispV, margTot: incasso - costoTot};
 }
 
 // ===== Pannello risultati =====
@@ -279,7 +283,8 @@ function disegnaRisultati() {
       <span>Incasso totale</span><b>${fmt(r.incasso)}</b>
       <span>Costi dei paganti</span><b>${fmt(r.costoPag)}</b>
       ${r.ogni ? `<span>Gratuità dell'albergo (1 ogni ${r.ogni}): ${r.gratH} × ${fmt(r.gratH ? r.rispH / r.gratH : 0)}</span><b>+ ${fmt(r.rispH)}</b>` : ''}
-      ${r.grat || r.ogni ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
+      ${r.gratVoci.map(x => `<span>Gratuità ${esc(x.nome)} (1 ogni ${x.ogni}): ${x.n} × ${fmt(x.v)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
+      ${r.grat || r.ogni || r.gratVoci.length ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
       <span>Gratuità: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}
       <span>Margine che resta</span><b>${fmt(r.margTot)}</b>
       <span>Pasti fuori (${r.h?.tratt === 'mp' ? 'mezza pensione' : 'solo colazione'})</span><b>${r.pasti}</b>
@@ -361,6 +366,7 @@ function disegnaInput() {
             <option value="ppn" ${c.tipo === 'ppn' ? 'selected' : ''}>a persona a notte</option>
             <option value="fisso" ${c.tipo === 'fisso' ? 'selected' : ''}>per il gruppo</option></select>
           <input type="text" class="num" inputmode="decimal" data-k="costi.${n}.v" value="${esc(fmtIn(c.v))}" aria-label="Importo in euro">
+          ${c.tipo === 'fisso' ? '<div></div>' : `<div class="og"><label for="og${n}">1 gratis ogni</label><input type="text" class="num" inputmode="numeric" id="og${n}" data-k="costi.${n}.ogni" value="${esc(fmtIn(c.ogni || ''))}" placeholder="—"></div>`}
           <button type="button" class="del" data-del="costi.${n}" aria-label="Elimina voce">✕</button>
         </div>`).join('')}</div>
       <button type="button" data-add="costi">+ Aggiungi costo</button>
