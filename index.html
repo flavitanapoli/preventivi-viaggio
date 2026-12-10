@@ -384,23 +384,26 @@ function disegnaInput() {
       <div class="riga g4">${campo('Giorni', 'viaggio.giorni', v.giorni)}${campo('Notti', 'viaggio.notti', v.notti)}${campo('Pasti con colazione', 'viaggio.pastiCol', v.pastiCol)}${campo('Pasti con mezza pens.', 'viaggio.pastiMP', v.pastiMP)}</div>
     </section>`;
 }
-let daEliminare = false;
+let daEliminare = false, rinomina = false;
 function disegnaViaggi() {
   $('viaggi').innerHTML = `<div><label for="vSel">Viaggio</label><select id="vSel">${D.viaggi.map(v => `<option value="${esc(v.id)}" ${v.id === S.id ? 'selected' : ''}>${esc(v.nome)}</option>`).join('')}</select></div>
-    <div><label for="vNome">Nome del viaggio</label><input type="text" id="vNome" value="${esc(S.nome)}"></div>
+    ${rinomina ? `<div><label for="vNome">Nuovo nome</label><input type="text" id="vNome" value="${esc(S.nome)}"></div><button type="button" class="pri" data-v="fatto">Fatto</button>` : `<button type="button" data-v="rinomina">Rinomina</button>`}
     <button type="button" data-v="nuovo">+ Nuovo</button><button type="button" data-v="duplica">Duplica</button><button type="button" class="x" data-v="elimina">Elimina</button>
     ${daEliminare ? `<div class="conf">Eliminare «${esc(S.nome)}» per tutti? <button type="button" data-v="si">Sì, elimina</button><button type="button" class="x" data-v="no">No</button></div>` : ''}`;
 }
-$('viaggi').addEventListener('change', e => { if (e.target.id === 'vSel') { S = D.viaggi.find(v => v.id === e.target.value); D.attivo = S.id; daEliminare = false; tutto(); try { localStorage.setItem(LS + '-attivo', S.id); } catch {} } });
+$('viaggi').addEventListener('change', e => { if (e.target.id === 'vSel') { S = D.viaggi.find(v => v.id === e.target.value); D.attivo = S.id; daEliminare = false; rinomina = false; tutto(); try { localStorage.setItem(LS + '-attivo', S.id); } catch {} } });
+$('viaggi').addEventListener('keydown', e => { if (e.target.id === 'vNome' && e.key === 'Enter') { rinomina = false; disegnaViaggi(); } });
 $('viaggi').addEventListener('input', e => { if (e.target.id === 'vNome') { S.nome = e.target.value; const o = $('vSel').selectedOptions[0]; if (o) o.textContent = S.nome; salva(); } });
 $('viaggi').addEventListener('click', e => {
   const a = e.target.closest('button')?.dataset.v; if (!a) return;
   if (a === 'nuovo' || a === 'duplica') {
     const base = a === 'nuovo' ? ESEMPIO() : JSON.parse(JSON.stringify(S));
     const v = Object.assign(base, {id: nid(), nome: a === 'nuovo' ? 'Nuovo viaggio' : S.nome + ' (copia)', leva: 0});
-    D.viaggi.push(v); S = v; D.attivo = v.id; daEliminare = false; tutto(); salva(); $('vNome').select();
+    D.viaggi.push(v); S = v; D.attivo = v.id; daEliminare = false; rinomina = true; tutto(); salva(); $('vNome').select();
   } else if (a === 'elimina') { if (D.viaggi.length < 2) { toast('È l\'unico viaggio: creane un altro prima'); return; } daEliminare = true; disegnaViaggi(); }
   else if (a === 'no') { daEliminare = false; disegnaViaggi(); }
+  else if (a === 'rinomina') { rinomina = true; disegnaViaggi(); $('vNome').select(); }
+  else if (a === 'fatto') { rinomina = false; disegnaViaggi(); }
   else if (a === 'si') { D.viaggi = D.viaggi.filter(v => v !== S); S = D.viaggi[0]; D.attivo = S.id; daEliminare = false; tutto(); salva(); }
 });
 const tutto = () => { disegnaViaggi(); disegnaInput(); disegnaRisultati(); };
