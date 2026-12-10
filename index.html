@@ -13,7 +13,7 @@
    PICTURE: il quadro risultati nero con i 4 prezzi grandi e la leva per ritoccarli
    COLOUR and TYPE: acciaio #d5dbe0, nero, bianco, rosso allarme; Inter Tight + Inter
    LAYOUT: due colonne sopra 900px (controlli | risultati fissi), una colonna sotto */
-:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#16191c);--card:light-dark(#fff,#1f2327);--ink:light-dark(#111417,#eef1f3);--mut:light-dark(#5b646c,#9aa4ad);--line:light-dark(#d5dbe0,#343a40);--steel:light-dark(#d5dbe0,#2b3136);--panel:#0f1113;--pink:#fff;--red:#e8251a;--ok:light-dark(#0b6b3a,#5fd394)}
+:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#16191c);--card:light-dark(#fff,#1f2327);--ink:light-dark(#111417,#eef1f3);--mut:light-dark(#5b646c,#9aa4ad);--line:light-dark(#d5dbe0,#343a40);--steel:light-dark(#d5dbe0,#2b3136);--panel:#0f1113;--pink:#fff;--red:#c41a10;--ok:light-dark(#0b6b3a,#5fd394)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.1}
@@ -57,35 +57,37 @@ button.x{border-color:var(--line);color:var(--mut);padding:8px 12px}
 .seg button{border:0;border-radius:0}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 /* risultati */
-#ris{position:sticky;top:12px;background:var(--panel);color:#fff;border-radius:16px;padding:20px;display:grid;gap:14px}
+#ris{--rbg:light-dark(#fff,#1f2327);--rink:light-dark(#111417,#eef1f3);--rmut:light-dark(#5b646c,#a3adb6);--rline:light-dark(#e3e7ea,#343a40);--rleva:light-dark(#f1f4f6,#272c31);--rneg:light-dark(#b8170e,#ff7a70);--rbar:light-dark(#111417,#d5dbe0)}
+#ris.az{--rbg:light-dark(#e4ecf3,#1c2630);--rink:light-dark(#0f2233,#eaf1f7);--rmut:light-dark(#475869,#a9b8c6);--rline:light-dark(#c9d6e2,#33414e);--rleva:light-dark(#fff,#243240);--rbar:light-dark(#1d4e7a,#9cc3e6)}
+#ris{position:sticky;top:12px;background:var(--rbg);color:var(--rink);border:2px solid var(--rline);border-radius:16px;padding:20px;display:grid;gap:14px}
 @media(max-width:900px){#ris{position:static}}
-#ris h2{color:#fff}
-.tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid #33393f;padding-bottom:12px}
+#ris h2{color:var(--rink)}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid var(--rline);padding-bottom:12px}
 .tot .n{font:700 clamp(32px,7vw,46px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tot small{color:#aab3bb;font-size:14px;display:block}
+.tot small,#ris .mut{color:var(--rmut);font-size:14px;display:block}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th{font-size:13px;color:#aab3bb;font-weight:500;text-align:right;padding:4px 0 6px 8px}
+th{font-size:13px;color:var(--rmut);font-weight:500;text-align:right;padding:4px 0 6px 8px}
 th:first-child,td:first-child{text-align:left;padding-left:0}
-td{text-align:right;padding:9px 0 9px 8px;border-top:1px solid #2a2f34;white-space:nowrap}
+td{text-align:right;padding:9px 0 9px 8px;border-top:1px solid var(--rline);white-space:nowrap}
 td.p{font:700 22px "Inter Tight",sans-serif}
-td .q{display:block;font-size:13px;color:#aab3bb;font-weight:400}
-.neg{color:#ff6b61}
-.leva{background:#1b1f23;border-radius:12px;padding:14px}
+td .q{display:block;font-size:13px;color:var(--rmut);font-weight:400}
+.neg{color:var(--rneg)}
+.leva{background:var(--rleva);border-radius:12px;padding:14px}
 .leva .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .leva .v{font:700 24px "Inter Tight",sans-serif}
-input[type=range]{width:100%;height:44px;accent-color:#fff;margin:6px 0 0}
-.leva .sc{display:flex;justify-content:space-between;font-size:13px;color:#aab3bb}
-.leva button{border-color:#556;color:#fff;min-height:36px;padding:4px 10px;font-size:14px}
-.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px;color:#d5dbe0}
-.kv b{color:#fff;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.meter{height:10px;background:#2a2f34;border-radius:5px;overflow:hidden}
-.meter i{display:block;height:100%;background:#d5dbe0}
+input[type=range]{width:100%;height:44px;accent-color:var(--rbar);margin:6px 0 0}
+.leva .sc{display:flex;justify-content:space-between;font-size:13px;color:var(--rmut)}
+.leva button{border-color:var(--rink);color:var(--rink);min-height:36px;padding:4px 10px;font-size:14px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px;color:var(--rmut)}
+.kv b{color:var(--rink);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.meter{height:10px;background:var(--rline);border-radius:5px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--rbar)}
 .meter.over i{background:var(--red)}
-details{font-size:14px;color:#d5dbe0}
-summary{cursor:pointer;min-height:32px;color:#fff}
+details{font-size:14px;color:var(--rmut)}
+summary{cursor:pointer;min-height:32px;color:var(--rink);font-weight:600}
 #ris .err{font-size:15px}
 .azioni{display:flex;flex-wrap:wrap;gap:8px}
-.azioni button{border-color:#556;color:#fff}
+.azioni button{border-color:var(--rink);color:var(--rink)}
 /* pin */
 #pin{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px;z-index:5}
 #pin form{max-width:360px;width:100%;display:grid;gap:12px}
@@ -115,7 +117,7 @@ summary{cursor:pointer;min-height:32px;color:#fff}
 
 <main>
   <div class="col" id="input"></div>
-  <aside id="ris" aria-live="polite"></aside>
+  <aside id="ris" class="az" aria-live="polite"></aside>
 </main>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
@@ -225,7 +227,7 @@ function disegnaRisultati() {
       <td class="${x.marg < 0 ? 'neg' : ''}">${fmt(x.marg)}<span class="q">tot. ${fmt(x.marg * x.n)}</span></td></tr>`).join('')}
     </tbody></table>
     <div class="leva">
-      <div class="top"><div><label for="leva" style="color:#aab3bb;margin:0">Ritocca tutti i prezzi</label><span class="v">${l > 0 ? '+' : ''}${fmtIn(l)}%</span></div>
+      <div class="top"><div><label for="leva" class="mut" style="margin:0">Ritocca tutti i prezzi</label><span class="v">${l > 0 ? '+' : ''}${fmtIn(l)}%</span></div>
         <button id="levaZero" type="button">Torna al consigliato</button></div>
       <input type="range" id="leva" min="-20" max="20" step="0.5" value="${l}" aria-valuetext="${l}%">
       <div class="sc"><span>−20%</span><span>0</span><span>+20%</span></div>
@@ -246,7 +248,7 @@ function disegnaRisultati() {
         <span>Altri costi a persona</span><b>${eur2.format(r.pp)}</b>
         <span>Quota spese comuni</span><b>${eur2.format(r.quota)}</b>
       </div>
-      <p class="nota" style="color:#aab3bb">Spese comuni = pullman ${fmt(r.busC)}${r.autoC ? ' + auto ' + fmt(r.autoC) : ''} + costi fissi ${fmt(r.fissi)} + ${r.grat} gratuità ${fmt(r.costoGrat)} = ${fmt(r.condivisi)}, divise tra ${r.paganti} paganti.</p>
+      <p class="nota mut">Spese comuni = pullman ${fmt(r.busC)}${r.autoC ? ' + auto ' + fmt(r.autoC) : ''} + costi fissi ${fmt(r.fissi)} + ${r.grat} gratuità ${fmt(r.costoGrat)} = ${fmt(r.condivisi)}, divise tra ${r.paganti} paganti.</p>
     </details>
     <div class="azioni"><button type="button" id="copia">Copia riepilogo</button><button type="button" id="esporta">Scarica questo viaggio</button><button type="button" id="importa">Carica viaggio da file</button></div>`;
 }
