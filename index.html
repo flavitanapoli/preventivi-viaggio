@@ -24,19 +24,40 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0;line-height:1.1}
 h1{font-size:clamp(28px,5vw,40px);text-wrap:balance}
 h2{font-size:20px;margin-bottom:12px}
-header{padding:20px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:end;justify-content:space-between}
-.sub{color:var(--mut);margin:4px 0 0}
-.stato{font-size:14px;color:var(--mut)}
-.stato b{color:var(--ink)}
-.stato{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.parr{margin:0 0 4px;font:600 15px Inter,sans-serif;color:#1d4e7a;background:#e4ecf3;display:inline-block;padding:4px 12px;border-radius:99px}
-.viaggi{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:4px max(4vw,16px) 8px;max-width:1300px;margin:auto}
+header{background:#1d4e7a;color:#fff;padding:14px max(4vw,16px) 12px}
+.bar-in{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;max-width:1300px;margin:auto}
+header h1{font-size:clamp(24px,5vw,34px);overflow-wrap:anywhere}
+.parr{margin:0 0 2px;font-size:14px;color:#d5e3f0}
+.sub{color:#d5e3f0;margin:2px 0 0;font-size:15px}
+.bar-az{display:flex;gap:8px;flex:none}
+.bar-az button,.bar-az button.x{border-color:rgba(255,255,255,.8);color:#fff;padding:8px 12px}
+.stato{font-size:13px;color:#d5e3f0;margin:6px auto 0;max-width:1300px}
+.stato b{color:#fff}
+.viaggi{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:12px max(4vw,16px);background:#e4ecf3;border-bottom:1px solid #c9d6e2}
+.viaggi[hidden]{display:none}
 .viaggi>div{flex:1 1 240px}
 .viaggi .conf{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff4d6;color:#4a3a00;padding:8px 12px;border-radius:10px}
-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:20px;padding:12px max(4vw,16px) 40px;max-width:1300px;margin:auto;align-items:start}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#ris{order:-1}}
+.tabs{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:1fr 1fr;background:#fff;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-radius:0;min-height:52px;font-size:17px;color:var(--mut);border-bottom:4px solid transparent}
+.tabs button[aria-pressed=true]{color:#1d4e7a;border-bottom-color:#1d4e7a}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:20px;padding:16px max(4vw,16px) 40px;max-width:1300px;margin:auto;align-items:start}
+@media(min-width:901px){.tabs,.solo-tel{display:none!important}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding-top:14px}body.t-dati #ris,body.t-prezzi #input{display:none}}
 .col{display:grid;gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.blk{padding:0;overflow:hidden}
+.blk.aperto{border:2px solid #1d4e7a}
+.bt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-radius:0;padding:14px 16px;min-height:72px;font-weight:400;background:transparent}
+.ico{width:44px;height:44px;border-radius:12px;background:#e4ecf3;display:grid;place-items:center;flex:none}
+.ico svg{width:24px;height:24px;stroke:#1d4e7a;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bt .tx{flex:1}.bt .tx b{display:block;font:700 18px "Inter Tight",Inter,sans-serif}.bt .tx span{display:block;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.bt .tx .st{font-size:14px;font-weight:700;margin-top:2px}.bt .tx .st.ok{color:var(--ok)}.bt .tx .st.no{color:#b8170e}.bt .tx .st.neu{color:var(--mut);font-weight:500}
+.freccia{color:#7d8a96;font-size:22px;flex:none;transition:transform .15s}.aperto .freccia{transform:rotate(90deg)}
+.corpo{padding:4px 16px 16px;border-top:1px solid var(--line)}
+.corpo>h2{display:none}
+.avanti{display:flex;justify-content:flex-end;margin-top:16px}
+button.blu{background:#1d4e7a;border-color:#1d4e7a;color:#fff}
+.vedi{width:100%;min-height:52px;font-size:17px}
 .avviso{background:#fff4d6;color:#4a3a00;border-radius:10px;padding:10px 14px;font-size:15px}
 .err{background:var(--red);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600}
 label{font-size:14px;color:var(--mut);display:block;margin-bottom:4px}
@@ -72,44 +93,50 @@ button.del:hover{background:light-dark(#fbcfca,#5e2620)}
 .seg button{border:0;border-radius:0}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 /* risultati */
-#ris{--rbg:light-dark(#fff,#1f2327);--rink:light-dark(#111417,#eef1f3);--rmut:light-dark(#5b646c,#a3adb6);--rline:light-dark(#e3e7ea,#343a40);--rleva:light-dark(#f1f4f6,#272c31);--rneg:light-dark(#b8170e,#ff7a70);--rbar:light-dark(#111417,#d5dbe0)}
-#ris.az{--rbg:light-dark(#e4ecf3,#1c2630);--rink:light-dark(#0f2233,#eaf1f7);--rmut:light-dark(#475869,#a9b8c6);--rline:light-dark(#c9d6e2,#33414e);--rleva:light-dark(#fff,#243240);--rbar:light-dark(#1d4e7a,#9cc3e6)}
-#ris{position:sticky;top:12px;background:var(--rbg);color:var(--rink);border:2px solid var(--rline);border-radius:16px;padding:20px;display:grid;gap:14px}
+#ris{--rink:#111417;--rmut:#5b646c;--rline:#e3e7ea;--rleva:#fff;--rneg:#b8170e;--rbar:#1d4e7a;display:grid;gap:12px;position:sticky;top:12px;color:var(--rink)}
 @media(max-width:900px){#ris{position:static}}
-#ris h2{color:var(--rink)}
-.tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid var(--rline);padding-bottom:12px}
-.tot .n{font:700 clamp(32px,7vw,46px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tot small,#ris .mut{color:var(--rmut);font-size:14px;display:block}
+.rc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.rc.mt{background:#1d4e7a;color:#fff;border:0}
+.mt .r1{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.mt .r1 span{font-weight:600}
+.mt .n{font:700 clamp(32px,8vw,44px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mt .n.neg{color:#ffd2cc}
+.mt small{display:block;color:#d5e3f0;font-size:14px;margin-top:4px}
+.cam .r1{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.cam .r1 b{font:700 19px "Inter Tight",sans-serif}
+.cam .p{font:700 30px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cam .r2{font-size:14px;color:var(--rmut);margin-top:4px;font-variant-numeric:tabular-nums}
+.cam .r2 .neg{font-weight:700}
+#ris .mut{color:var(--rmut);font-size:14px;display:block}
+#ris h3{font-size:17px;margin-bottom:8px}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{font-size:13px;color:var(--rmut);font-weight:500;text-align:right;padding:4px 0 6px 8px}
 th:first-child,td:first-child{text-align:left;padding-left:0}
 td{text-align:right;padding:9px 0 9px 8px;border-top:1px solid var(--rline);white-space:nowrap}
-td.p{font:700 22px "Inter Tight",sans-serif}
 td:first-child{white-space:normal}
-@media(max-width:440px){td.p{font-size:19px}td,th{padding-left:6px}#ris{padding:16px 14px}}
+@media(max-width:440px){td,th{padding-left:6px}}
 td .q{display:block;font-size:13px;color:var(--rmut);font-weight:400}
 .neg{color:var(--rneg)}
-.leva{background:var(--rleva);border-radius:12px;padding:14px}
 .leva .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .leva .v{font:700 24px "Inter Tight",sans-serif}
 input[type=range]{width:100%;height:44px;accent-color:var(--rbar);margin:6px 0 0}
 .leva .sc{display:flex;justify-content:space-between;font-size:13px;color:var(--rmut)}
-.leva button{border-color:var(--rink);color:var(--rink);min-height:36px;padding:4px 10px;font-size:14px}
+.leva button,.rc .top button{min-height:36px;padding:4px 10px;font-size:14px}
 .kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px;color:var(--rmut)}
 .kv b{color:var(--rink);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.meter{height:10px;background:var(--rline);border-radius:5px;overflow:hidden}
+.kv span{overflow-wrap:anywhere}
+.meter{height:10px;background:var(--rline);border-radius:5px;overflow:hidden;margin-top:6px}
 .meter i{display:block;height:100%;background:var(--rbar)}
 .meter.over i{background:var(--red)}
-details{font-size:14px;color:var(--rmut)}
-.conf-alb h3{font-size:17px;margin-bottom:6px}.conf-alb tr[data-alb]{cursor:pointer}.conf-alb tr.sel td{font-weight:700}.conf-alb td:first-child{max-width:40vw}
+.conf-alb tr[data-alb]{cursor:pointer}.conf-alb tr.sel td{font-weight:700}.conf-alb td:first-child{max-width:40vw}
 .sotto{font-size:17px;margin:18px 0 8px}
-.dett h3{font-size:17px;margin-bottom:10px}.dett .kv span{overflow-wrap:anywhere}
 .tot2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:2px solid var(--rink);margin-top:10px;padding-top:10px;font-weight:600}
 .tot2 b{font:700 clamp(26px,6vw,34px)/1 "Inter Tight",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
-summary{cursor:pointer;min-height:32px;color:var(--rink);font-weight:600}
-#ris .err{font-size:15px}
+button.err,button.avv{text-align:left;width:100%;border:0;font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.err{font-size:15px}
+.avv{background:#fff4d6;color:#4a3a00;border-radius:10px;padding:10px 14px}
+button.err span:last-child,button.avv span:last-child{font-size:20px;flex:none}
 .azioni{display:flex;flex-wrap:wrap;gap:8px}
-.azioni button{border-color:var(--rink);color:var(--rink)}
 /* pin */
 #pin{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px;z-index:5}
 #pin form{max-width:360px;width:100%;display:grid;gap:12px}
@@ -117,7 +144,7 @@ summary{cursor:pointer;min-height:32px;color:var(--rink);font-weight:600}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:9}
 </style>
 </head>
-<body>
+<body class="t-dati">
 <div id="pin" hidden>
   <form id="pinForm">
     <h1>Calcolo prezzi viaggio</h1>
@@ -130,18 +157,18 @@ summary{cursor:pointer;min-height:32px;color:var(--rink);font-weight:600}
 </div>
 
 <header>
-  <div>
-    <p class="parr" id="parr" hidden></p>
-    <h1>Calcolo prezzi viaggio</h1>
-    <p class="sub" id="sottotitolo"></p>
+  <div class="bar-in">
+    <div><p class="parr" id="parr" hidden></p><h1 id="titolo">Calcolo prezzi viaggio</h1><p class="sub" id="sottotitolo"></p></div>
+    <div class="bar-az"><button type="button" id="apriViaggi" aria-expanded="false" aria-controls="viaggi">Viaggi ▾</button><button type="button" class="x" id="esci" hidden>Esci</button></div>
   </div>
-  <div class="stato"><span id="stato">Caricamento…</span> <button type="button" class="x" id="esci" hidden>Esci</button></div>
+  <p class="stato" id="stato">Caricamento…</p>
 </header>
-<nav class="viaggi" id="viaggi"></nav>
+<nav class="viaggi" id="viaggi" hidden></nav>
+<div class="tabs" id="tabs" role="group" aria-label="Schede"><button type="button" data-tab="dati" aria-pressed="true">1 · Dati</button><button type="button" data-tab="prezzi" aria-pressed="false">2 · Prezzi</button></div>
 
 <main>
   <div class="col" id="input"></div>
-  <aside id="ris" class="az" aria-live="polite"></aside>
+  <aside id="ris" aria-live="polite"></aside>
 </main>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 
@@ -278,66 +305,63 @@ function calcola(scelta = {}) {
 }
 
 // ===== Pannello risultati =====
+function problemi(r) {
+  const p = [], err = (t, b) => p.push({t, b, liv: 'err'}), avv = (t, b) => p.push({t, b, liv: 'avv'});
+  const over = !!r.b && r.totPers > r.posti;
+  if (!S.alberghi.length) err('Aggiungi almeno un albergo.', 'alb');
+  else r.tap.forEach((x, i) => { if (!x.h) err(`Manca l'albergo per la ${nomeTappa(x.t, i) || 'tappa'}.`, 'alb'); });
+  r.tap.forEach((x, i) => { if (!(x.n > 0)) err(`Scrivi le notti della ${nomeTappa(x.t, i) || 'tappa'}.`, 'alb'); });
+  r.righe.filter(x => x.manca).forEach(x => err(`L'albergo scelto non ha il prezzo della ${x.t.toLowerCase()}.`, 'alb'));
+  if (!r.paganti) err('Scrivi quante camere ci sono.', 'pers');
+  r.righe.filter(x => x.troppi).forEach(x => err(`Troppi bambini in ${x.t.toLowerCase()}: al massimo ${x.maxB}, serve almeno un adulto per camera.`, 'pers'));
+  if (!r.b) err('Aggiungi almeno un pullman.', 'bus');
+  else if (!(num(r.b.costo) > 0)) avv('Il pullman scelto non ha il costo.', 'bus');
+  if (over) err(`Siete ${r.totPers} persone ma ci sono ${r.posti} posti: ne mancano ${r.totPers - r.posti}. Scegli un pullman più grande o aggiungi l'auto in più.`, 'bus');
+  if (r.ristPasti > r.pasti) err(`Hai segnato ${r.ristPasti} pasti nei ristoranti, ma i pasti fuori sono ${r.pasti}: controlla i ristoranti o il trattamento degli alberghi.`, 'pasti');
+  if (r.medi > 0 && !(num(S.viaggio.costoPasto) > 0)) avv('Manca il prezzo medio dei pasti fuori.', 'pasti');
+  if (r.nB && r.pb < r.costoBmax) err(`Il prezzo bambino (${fmt(r.pb)}) è sotto il costo di un bambino (fino a ${fmt(r.costoBmax)}).`, '');
+  return p;
+}
+let mostraDett = false;
 function disegnaRisultati() {
   const r = calcola(), l = num(S.leva);
   const tieni = document.activeElement?.id === 'pbIn' ? $('bBox') : null;
   const over = !!r.b && r.totPers > r.posti;
-  const errori = [];
-  if (r.ristPasti > r.pasti) errori.push(`Hai segnato ${r.ristPasti} pasti nei ristoranti, ma i pasti fuori sono ${r.pasti}: controlla i ristoranti o il trattamento degli alberghi.`);
-  if (!S.alberghi.length) errori.push('Aggiungi almeno un albergo.');
-  else r.tap.forEach((x, i) => { if (!x.h) errori.push(`Manca l'albergo per la ${nomeTappa(x.t, i) || 'tappa'}.`); });
-  r.tap.forEach((x, i) => { if (!(x.n > 0)) errori.push(`Scrivi le notti della ${nomeTappa(x.t, i) || 'tappa'}.`); });
-  if (!r.b) errori.push('Aggiungi almeno un pullman.');
-  if (over) errori.push(`Siete ${r.totPers} persone ma ci sono ${r.posti} posti: ne mancano ${r.totPers - r.posti}. Scegli un pullman più grande o aggiungi l'auto in più.`);
-  r.righe.filter(x => x.troppi).forEach(x => errori.push(`Troppi bambini in ${x.t.toLowerCase()}: al massimo ${x.maxB}, serve almeno un adulto per camera.`));
-  if (r.nB && r.pb < r.costoBmax) errori.push(`Il prezzo bambino (${fmt(r.pb)}) è sotto il costo di un bambino (fino a ${fmt(r.costoBmax)}).`);
-  r.righe.filter(x => x.manca).forEach(x => errori.push(`L'albergo scelto non ha il prezzo della ${x.t.toLowerCase()}.`));
   const mpct = r.costoTot ? r.margTot / r.costoTot * 100 : 0;
+  const cam = r.righe.filter(x => x.camere > 0);
   $('ris').innerHTML = `
-    <div class="tot"><div><h2>Margine totale</h2><small>${r.paganti} paganti · margine ${mpct.toFixed(1).replace('.', ',')}% sul costo</small></div>
-      <div class="n ${r.margTot < 0 ? 'neg' : ''}">${fmt(r.margTot)}</div></div>
-    ${errori.map(e => `<div class="err">${esc(e)}</div>`).join('')}
-    <table><thead><tr><th>Camera</th><th>Costo<br>a pers.</th><th>Prezzo</th><th>Margine<br>a pers.</th></tr></thead><tbody>
-    ${r.righe.map(x => `<tr><td>${x.t}<span class="q">${x.camere} cam. · ${x.b ? `${x.a} adulti + ${x.b} bamb.` : `${x.n} pers.`}</span></td>
-      <td>${fmt(x.costo)}</td><td class="p">${fmt(x.prezzo)}</td>
-      <td class="${x.marg < 0 ? 'neg' : ''}">${fmt(x.marg)}</td></tr>`).join('')}
-    ${r.nB ? `<tr><td>Bambino<span class="q">${r.nB} bambini</span></td><td>${fmt(r.costoBmed)}</td><td class="p">${fmt(r.pb)}</td><td class="${r.pb - r.costoBmed < 0 ? 'neg' : ''}">${fmt(r.pb - r.costoBmed)}</td></tr>` : ''}
-    </tbody></table>
-    ${r.nB ? `<div class="leva" id="bBox"><div class="top"><div style="flex:1"><label for="pbIn" class="mut" style="margin:0">Prezzo bambino €</label>
-        <input type="text" class="num" id="pbIn" inputmode="decimal" value="${esc(fmtIn(r.pb))}" style="max-width:160px;margin-top:4px"></div>
+    <div class="rc mt"><div class="r1"><span>Margine totale</span><span class="n ${r.margTot < 0 ? 'neg' : ''}">${fmt(r.margTot)}</span></div>
+      <small>Quello che resta dopo aver pagato tutto${r.costoTot ? ` · ${mpct.toFixed(1).replace('.', ',')}% sul costo` : ''}</small></div>
+    ${problemi(r).map(e => e.b ? `<button type="button" class="${e.liv}" data-vai="${e.b}"><span>${esc(e.t)}</span><span aria-hidden="true">›</span></button>` : `<div class="${e.liv}">${esc(e.t)}</div>`).join('')}
+    ${cam.map(x => `<div class="rc cam"><div class="r1"><b>${x.t}</b><span class="p">${fmt(x.prezzo)}</span></div>
+      <div class="r2">costo ${fmt(x.costo)} · <span class="${x.marg < 0 ? 'neg' : ''}">margine ${fmt(x.marg)}</span> a persona</div>
+      <div class="r2">${x.camere} ${x.camere === 1 ? 'camera' : 'camere'} · ${x.b ? `${x.a} adulti + ${x.b} ${x.b === 1 ? 'bambino' : 'bambini'}` : `${x.n} ${x.n === 1 ? 'persona' : 'persone'}`}</div></div>`).join('')}
+    ${r.nB ? `<div class="rc cam" id="bBox"><div class="r1"><b>Bambino</b><span class="p">${fmt(r.pb)}</span></div>
+      <div class="r2">costo ${fmt(r.costoBmed)} · <span class="${r.pb - r.costoBmed < 0 ? 'neg' : ''}">margine ${fmt(r.pb - r.costoBmed)}</span> a bambino · ${r.nB} ${r.nB === 1 ? 'bambino' : 'bambini'}</div>
+      <div class="top" style="display:flex;gap:10px;align-items:end;margin-top:10px"><div style="flex:1"><label for="pbIn" style="margin:0 0 4px">Prezzo bambino €</label>
+        <input type="text" class="num" id="pbIn" inputmode="decimal" value="${esc(fmtIn(r.pb))}" style="max-width:160px"></div>
         <button id="pbProp" type="button" ${r.manuale ? '' : 'hidden'}>Usa il proposto</button></div>
-      <p class="nota mut" id="pbNota">${r.manuale ? 'Prezzo scritto a mano. ' : ''}Proposto: ${fmt(r.pbProp)} (prezzo adulto −${fmtIn(num(S.bimbo?.sconto))}%)</p></div>` : ''}
+      <p class="nota" id="pbNota">${r.manuale ? 'Prezzo scritto a mano. ' : ''}Proposto: ${fmt(r.pbProp)} (prezzo adulto −${fmtIn(num(S.bimbo?.sconto))}%)</p></div>` : ''}
+    <div class="rc leva">
+      <div class="top"><div><label for="leva" style="margin:0">Alza o abbassa tutti i prezzi</label><span class="v">${l > 0 ? '+' : ''}${fmtIn(l)}%</span></div>
+        <button id="levaZero" type="button" ${l ? '' : 'hidden'}>Torna al consigliato</button></div>
+      <input type="range" id="leva" min="-20" max="20" step="0.5" value="${l}" aria-valuetext="${l}%">
+      <div class="sc"><span>−20%</span><span>0</span><span>+20%</span></div>
+    </div>
     ${r.tap.map((x, ti) => { const cand = S.alberghi.filter(a => a.tappa === x.t.id); if (cand.length < 2) return '';
-      return `<div class="conf-alb"><h3>Confronto alberghi${S.tappe.length > 1 ? ' · ' + esc(nomeTappa(x.t, ti)) : ''}</h3>
+      return `<div class="rc conf-alb"><h3>Confronto alberghi${S.tappe.length > 1 ? ' · ' + esc(nomeTappa(x.t, ti)) : ''}</h3>
       <table><thead><tr><th>Albergo</th><th>Costo<br>in doppia</th><th>Prezzo<br>doppia</th><th>Margine<br>totale</th></tr></thead><tbody>
       ${cand.map(a => { const c = calcola({[x.t.id]: a.id}); const sel = a.id === x.t.albergo;
         return `<tr class="${sel ? 'sel' : ''}" data-alb="${esc(a.id)}" data-tappa="${esc(x.t.id)}"><td>${sel ? '● ' : ''}${esc(a.nome)}<span class="q">${TRATT[a.tratt] || ''}${num(a.bev) > 0 ? ', bevande escluse' : ''}</span></td>
         <td>${fmt(c.righe[1].costo)}</td><td>${fmt(c.righe[1].prezzo)}</td><td class="${c.margTot < 0 ? 'neg' : ''}"><b>${fmt(c.margTot)}</b></td></tr>`; }).join('')}
-      </tbody></table><p class="nota mut">Tocca una riga per scegliere quell'albergo.</p></div>`; }).join('')}
-    <div class="leva">
-      <div class="top"><div><label for="leva" class="mut" style="margin:0">Ritocca tutti i prezzi</label><span class="v">${l > 0 ? '+' : ''}${fmtIn(l)}%</span></div>
-        <button id="levaZero" type="button">Torna al consigliato</button></div>
-      <input type="range" id="leva" min="-20" max="20" step="0.5" value="${l}" aria-valuetext="${l}%">
-      <div class="sc"><span>−20%</span><span>0</span><span>+20%</span></div>
-    </div>
-    <div class="kv">
-      <span>Persone e posti (${esc(r.b?.nome || '')}${S.auto.on ? ' + auto' : ''})</span><b>${r.totPers} / ${r.posti}</b>
-    </div>
-    <div class="meter ${over ? 'over' : ''}"><i style="width:${Math.min(100, r.posti ? r.totPers / r.posti * 100 : 0)}%"></i></div>
-    <div class="kv">
-      <span>Incasso totale</span><b>${fmt(r.incasso)}</b>
-      <span>Costi dei paganti</span><b>${fmt(r.costoPag)}</b>
-      ${r.tap.filter(x => x.gratH).map(x => `<span>Gratuità ${esc(x.h.nome)} (1 ogni ${x.ogni}): ${x.gratH} × ${fmt(x.notteD * x.n)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
-      ${r.gratVoci.map(x => `<span>Gratuità ${esc(x.nome)} (1 ogni ${x.ogni}): ${x.n} × ${fmt(x.v)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
-      ${r.grat || r.rispH || r.gratVoci.length ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
-      ${r.grat ? `<span>Gratuità: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}` : ''}
-      <span>Margine che resta</span><b>${fmt(r.margTot)}</b>
-      <span>Pasti fuori${r.mpN || r.pcN ? ` (${num(S.viaggio.pastiCol)}${r.mpN ? ' − ' + r.mpN + ' mezza pens.' : ''}${r.pcN ? ' − ' + (2 * r.pcN) + ' pens. completa' : ''})` : ''}</span><b>${r.pasti}</b>
-    </div>
-    <div class="leva dett">
+      </tbody></table><p class="nota">Tocca una riga per scegliere quell'albergo.</p></div>`; }).join('')}
+    ${r.b ? `<div class="rc"><div class="kv"><span>Persone e posti (${esc(r.b.nome || 'pullman')}${S.auto.on ? ' + auto' : ''})</span><b>${r.totPers} / ${r.posti}</b></div>
+      <div class="meter ${over ? 'over' : ''}"><i style="width:${Math.min(100, r.posti ? r.totPers / r.posti * 100 : 0)}%"></i></div></div>` : ''}
+    <button type="button" class="vedi" id="dettBtn" aria-expanded="${mostraDett}">${mostraDett ? 'Nascondi i dettagli ⌃' : 'Vedi da dove arriva il costo ›'}</button>
+    ${mostraDett ? `<div class="rc dett">
       <h3>Costo a persona, in doppia</h3>
       <div class="kv">
-        ${r.tap.filter(x => x.h).map((x, i) => `<span>${S.tappe.length > 1 ? esc(nomeTappa(x.t, S.tappe.indexOf(x.t))) + ', ' : 'Albergo, '}${esc(x.h.nome)}: ${eur2.format(x.notteD)} × ${x.n} ${x.n === 1 ? 'notte' : 'notti'}</span><b>${eur2.format(x.notteD * x.n)}</b>`).join('')}
+        ${r.tap.filter(x => x.h).map(x => `<span>${S.tappe.length > 1 ? esc(nomeTappa(x.t, S.tappe.indexOf(x.t))) + ', ' : 'Albergo, '}${esc(x.h.nome)}: ${eur2.format(x.notteD)} × ${x.n} ${x.n === 1 ? 'notte' : 'notti'}</span><b>${eur2.format(x.notteD * x.n)}</b>`).join('')}
         ${r.rist.filter(x => x.k).map(x => `<span>${esc(x.nome)}: ${x.k} × ${eur2.format(x.v)}</span><b>${eur2.format(x.v * x.k)}</b>`).join('')}
         ${r.medi ? `<span>${r.rist.length ? 'Altri pasti' : 'Pasti fuori'} a prezzo medio: ${r.medi} × ${eur2.format(num(S.viaggio.costoPasto))}</span><b>${eur2.format(r.medi * num(S.viaggio.costoPasto))}</b>` : ''}
         ${r.bev ? `<span>Bevande ai pasti in albergo (${r.bevPasti})</span><b>${eur2.format(r.bev)}</b>` : ''}
@@ -349,20 +373,84 @@ function disegnaRisultati() {
 ` : ''}
       </div>
       <div class="tot2"><span>Totale costo a persona</span><b>${eur2.format(r.righe[1].costo)}</b></div>
-      <p class="nota mut">Le spese per il gruppo sono divise tra ${r.paganti} paganti. Nelle altre camere cambia solo la riga dell'albergo.</p>
+      <p class="nota">Le spese per il gruppo sono divise tra ${r.paganti} paganti. Nelle altre camere cambia solo la riga dell'albergo.</p>
     </div>
+    <div class="rc"><h3>Conti del gruppo</h3><div class="kv">
+      <span>Incasso totale</span><b>${fmt(r.incasso)}</b>
+      <span>Costi dei paganti</span><b>${fmt(r.costoPag)}</b>
+      ${r.tap.filter(x => x.gratH).map(x => `<span>Gratuità ${esc(x.h.nome)} (1 ogni ${x.ogni}): ${x.gratH} × ${fmt(x.notteD * x.n)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
+      ${r.gratVoci.map(x => `<span>Gratuità ${esc(x.nome)} (1 ogni ${x.ogni}): ${x.n} × ${fmt(x.v)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
+      ${r.grat || r.rispH || r.gratVoci.length ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
+      ${r.grat ? `<span>Gratuità: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}` : ''}
+      <span>Margine che resta</span><b>${fmt(r.margTot)}</b>
+      <span>Paganti</span><b>${r.paganti}</b>
+      <span>Pasti fuori${r.mpN || r.pcN ? ` (${num(S.viaggio.pastiCol)}${r.mpN ? ' − ' + r.mpN + ' mezza pens.' : ''}${r.pcN ? ' − ' + (2 * r.pcN) + ' pens. completa' : ''})` : ''}</span><b>${r.pasti}</b>
+    </div></div>` : ''}
     <div class="azioni"><button type="button" id="copia">Copia riepilogo</button><button type="button" id="esporta">Scarica questo viaggio</button><button type="button" id="importa">Carica viaggio da file</button></div>`;
-  if (tieni && $('bBox')) { const nota = $('pbNota').textContent, prop = $('pbProp').hidden; $('bBox').replaceWith(tieni); $('pbNota').textContent = nota; $('pbProp').hidden = prop; $('pbIn').focus(); }
+  if (tieni && $('bBox')) { const nota = $('pbNota').textContent, prop = $('pbProp').hidden; const nuovo = $('bBox'); tieni.querySelector('.r1').replaceWith(nuovo.querySelector('.r1')); tieni.querySelector('.r2').replaceWith(nuovo.querySelector('.r2')); nuovo.replaceWith(tieni); $('pbNota').textContent = nota; $('pbProp').hidden = prop; $('pbIn').focus(); }
 }
+
+const ICONE = {
+  alb: '<path d="M3 20V9l9-5 9 5v11M9 20v-6h6v6"/>',
+  pers: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M2 20c0-4 3-6 6-6s6 2 6 6M14 20c0-3 2-5 4-5s4 2 4 5"/>',
+  bus: '<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M3 11h18"/><circle cx="7" cy="18" r="1.5"/><circle cx="17" cy="18" r="1.5"/>',
+  pasti: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 3-3 6s1 3 3 3v9"/>',
+  costi: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+  marg: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>'
+};
+const BLOCCHI = ['alb', 'pers', 'bus', 'pasti', 'costi', 'marg'];
+let aperto = null;
+const plur = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+function testa(id, r, prob) {
+  const v = S.viaggio, mio = prob.find(p => p.b === id);
+  let tit = '', sum = '', st = mio ? ['no', '! ' + mio.t] : ['ok', '✓ completo'];
+  if (id === 'alb') {
+    tit = S.tappe.length > 1 ? 'Tappe e alberghi' : 'Albergo';
+    sum = `${plur(num(v.giorni), 'giorno', 'giorni')} · ` + r.tap.map((x, i) => { const n = S.alberghi.filter(h => h.tappa === x.t.id).length;
+      return `${S.tappe.length > 1 ? esc(nomeTappa(x.t, i)) + ': ' : ''}${x.h ? esc(x.h.nome) : 'nessun albergo'} · ${plur(x.n, 'notte', 'notti')}${x.h ? ' · ' + TRATT[x.h.tratt] : ''}${n > 1 ? ` (${n} da confrontare)` : ''}`; }).join(' / ');
+  } else if (id === 'pers') {
+    tit = 'Persone e camere';
+    sum = `${plur(r.paganti, 'pagante', 'paganti')}${r.nB ? `, di cui ${plur(r.nB, 'bambino', 'bambini')}` : ''} · ${r.grat ? plur(r.grat, 'gratuità', 'gratuità') : 'nessuna gratuità'}`;
+  } else if (id === 'bus') {
+    tit = 'Pullman';
+    sum = r.b ? `${esc(r.b.nome)} · ${plur(num(r.b.posti), 'posto', 'posti')} · ${fmt(num(r.b.costo))}${S.auto.on ? ' + auto' : ''}` : 'Nessun pullman';
+    if (!mio && r.b) st = ['ok', `✓ ${r.totPers} persone su ${r.posti} posti`];
+  } else if (id === 'pasti') {
+    tit = 'Pasti';
+    sum = `${plur(r.pasti, 'pasto fuori', 'pasti fuori')}` + (r.rist.length ? `: ${r.ristPasti} nei ristoranti, ${r.medi} a prezzo medio` : r.pasti && num(v.costoPasto) > 0 ? ` a ${fmt(num(v.costoPasto))}` : '');
+  } else if (id === 'costi') {
+    tit = 'Altri costi';
+    const on = S.costi.filter(c => c.on !== false), off = S.costi.length - on.length;
+    const nomi = on.map(c => c.nome).join(', ');
+    sum = on.length ? esc(nomi.length > 70 ? nomi.slice(0, 67) + '…' : nomi) : 'Nessun costo: es. assicurazione, ingressi, guide';
+    st = on.length ? ['ok', `✓ ${plur(on.length, 'voce inclusa', 'voci incluse')}${off ? `, ${off} ${off === 1 ? 'esclusa' : 'escluse'}` : ''}`] : ['neu', 'nessuna voce (facoltativo)'];
+  } else if (id === 'marg') {
+    tit = 'Margine';
+    const m = S.margine, l = num(S.leva);
+    sum = (m.modo === 'pct' ? `${fmtIn(num(m.pct))}% sul costo` : `${fmtIn(num(m.eur))} € in più a persona`) + (l ? ` · prezzi ritoccati ${l > 0 ? '+' : ''}${fmtIn(l)}%` : '') + (r.nB ? ` · bambini −${fmtIn(num(S.bimbo?.sconto))}%` : '');
+  }
+  return `<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONE[id]}</svg></span><span class="tx"><b>${tit}</b><span>${sum}</span><span class="st ${st[0]}">${esc(st[1])}</span></span><span class="freccia" aria-hidden="true">›</span>`;
+}
+function aggiornaTeste() {
+  const r = calcola(), prob = problemi(r);
+  BLOCCHI.forEach(id => { const b = document.querySelector(`[data-apri="${id}"]`); if (b) b.innerHTML = testa(id, r, prob); });
+}
+const blocco = (id, corpo, r, prob) => `<section class="card blk ${aperto === id ? 'aperto' : ''}" data-b="${id}">
+  <button type="button" class="bt" data-apri="${id}" aria-expanded="${aperto === id}">${testa(id, r, prob)}</button>
+  ${aperto === id ? `<div class="corpo">${corpo()}
+    <div class="avanti">${BLOCCHI.indexOf(id) < BLOCCHI.length - 1 ? `<button type="button" class="blu" data-avanti="${id}">Avanti →</button>` : `<button type="button" class="blu solo-tel" data-tab="prezzi">Vedi i prezzi →</button>`}</div></div>` : ''}
+</section>`;
 
 // ===== Pannello dati =====
 const campo = (lbl, path, val, extra = '') => `<div><label>${lbl}</label><input type="text" class="num" inputmode="decimal" data-k="${path}" value="${esc(fmtIn(val))}" ${extra}></div>`;
 function disegnaInput() {
-  const v = S.viaggio;
+  const v = S.viaggio, r = calcola(), prob = problemi(r);
+  $('titolo').textContent = S.nome || 'Viaggio';
   $('sottotitolo').textContent = `${v.giorni} giorni · ${v.notti} notti`;
   $('input').innerHTML = `
     ${S.esempio ? `<div class="avviso">Questi sono <b>dati di esempio</b>: sostituiscili con i prezzi veri. <button type="button" id="okEsempio" class="x" style="margin-left:6px">Ho messo i dati veri</button></div>` : ''}
-    <section class="card"><h2>${S.tappe.length > 1 ? 'Tappe e alberghi' : 'Albergo'}</h2>
+    ${blocco('alb', () => `
+      <div class="riga g2" style="margin:10px 0 14px">${campo('Giorni del viaggio', 'viaggio.giorni', v.giorni)}<div><label>Notti (somma delle tappe)</label><input type="text" class="num" value="${esc(v.notti)}" readonly tabindex="-1"></div></div>
       ${S.tappe.map((t, ti) => `<div class="tappa">
         <div class="riga tap-testa">
           <div><label>${S.tappe.length > 1 ? 'Tappa ' + (ti + 1) : 'Dove (facoltativo)'}</label><input type="text" data-k="tappe.${ti}.nome" value="${esc(t.nome)}" placeholder="es. Salisburgo"></div>
@@ -385,19 +473,18 @@ function disegnaInput() {
         <button type="button" data-add="alberghi" data-tappa="${esc(t.id)}">+ Aggiungi albergo${S.tappe.length > 1 ? ' a questa tappa' : ''}</button>
       </div>`).join('')}
       <button type="button" data-add="tappe" style="margin-top:14px">+ Aggiungi tappa (cambio albergo)</button>
-      <p class="nota">Se dormite in più alberghi (es. 1 notte a Linz e 2 a Salisburgo), crea una tappa per ognuno. In ogni tappa puoi mettere più alberghi da confrontare.</p>
-    </section>
+      <p class="nota">Se dormite in più alberghi (es. 1 notte a Linz e 2 a Salisburgo), crea una tappa per ognuno. In ogni tappa puoi mettere più alberghi: il pallino dice quale usare, il confronto è nella scheda Prezzi.</p>`, r, prob)}
 
-    <section class="card"><h2>Camere e persone</h2>
+    ${blocco('pers', () => `
+      <p class="nota" style="margin:10px 0 6px">Quante camere di ogni tipo:</p>
       <div class="riga g4">${TIPI.map((t, i) => campo(t, `camere.${i}`, S.camere[i])).join('')}</div>
       <p class="nota" style="margin:14px 0 6px">Di cui bambini (sono già contati nelle camere; da 0 a 2 anni non si contano):</p>
       <div class="riga g4">${[1,2,3].map(i => campo('Bambini in ' + TIPI[i].toLowerCase(), `bambini.${i}`, (S.bambini || [])[i] || 0)).join('')}<div></div></div>
       <div class="riga g2" style="margin-top:10px">${campo('Gratuità (persone)', 'grat', S.grat)}<div></div></div>
-      <p class="nota">Il numero di camere conta i paganti. Le gratuità sono persone in più: costano come una persona in doppia e si pagano con l'avanzo, quindi abbassano il margine totale ma non il prezzo dei paganti.</p>
-    </section>
+      <p class="nota">Le gratuità sono persone in più: costano come una persona in doppia e si pagano con l'avanzo, quindi abbassano il margine totale ma non il prezzo dei paganti.</p>`, r, prob)}
 
-    <section class="card"><h2>Pullman</h2>
-      <div class="lista">${S.pullman.length ? '' : '<p class="nota">Nessun pullman: aggiungine uno.</p>'}${S.pullman.map((b, n) => `
+    ${blocco('bus', () => `
+      <div class="lista" style="margin-top:10px">${S.pullman.length ? '' : '<p class="nota">Nessun pullman: aggiungine uno.</p>'}${S.pullman.map((b, n) => `
         <div class="voce ${b.id === S.bus ? 'sel' : ''}">
           <div class="testa"><input class="radio" type="radio" name="bus" value="${b.id}" ${b.id === S.bus ? 'checked' : ''} aria-label="Scegli questo pullman">
             <input type="text" data-k="pullman.${n}.nome" value="${esc(b.nome)}" aria-label="Nome pullman">
@@ -409,9 +496,12 @@ function disegnaInput() {
         <div class="testa"><input class="radio" type="checkbox" id="autoOn" ${S.auto.on ? 'checked' : ''}><label for="autoOn" style="margin:0;color:var(--ink);font-weight:600">Auto in più</label></div>
         <div class="riga g2">${campo('Posti', 'auto.posti', S.auto.posti ?? 8)}${campo('Costo totale €', 'auto.costo', S.auto.costo)}</div>
       </div>
-    </section>
+      <p class="nota">Il costo del pullman e dell'auto si divide tra i paganti.</p>`, r, prob)}
 
-    <section class="card"><h2>Pasti e altri costi</h2>
+    ${blocco('pasti', () => `
+      <div class="riga g2" style="margin-top:10px">${campo('Prezzo medio di un pasto, a persona €', 'viaggio.costoPasto', v.costoPasto)}${campo('Pasti fuori se l\'albergo ha solo colazione', 'viaggio.pastiCol', v.pastiCol)}</div>
+      <p class="nota" id="pastiNota">${notaPasti()}</p>
+      <p class="nota">Ogni notte in mezza pensione toglie 1 pasto fuori (la cena), ogni notte in pensione completa ne toglie 2 (cena e pranzo).</p>
       <h3 class="sotto">Ristoranti con preventivo</h3>
       <div class="lista">${(S.ristoranti || []).map((c, n) => `
         <div class="costo rist ${c.on === false ? 'off' : ''}">
@@ -423,10 +513,10 @@ function disegnaInput() {
           <button type="button" class="del" data-del="ristoranti.${n}" aria-label="Elimina ristorante">✕</button>
         </div>`).join('')}</div>
       <button type="button" data-add="ristoranti">+ Aggiungi ristorante</button>
-      <div class="riga g2" style="margin-top:14px">${campo('Prezzo medio per gli altri pasti, a persona €', 'viaggio.costoPasto', v.costoPasto)}<div></div></div>
-      <p class="nota" id="pastiNota">${notaPasti()}</p>
-      <h3 class="sotto">Altri costi</h3>
-      <p class="nota">La spunta a sinistra di ogni costo dice se è incluso: toglila per escluderlo senza cancellarlo (es. il battello).</p>
+      <p class="nota">Solo se un ristorante vi ha fatto un prezzo: gli altri pasti usano il prezzo medio.</p>`, r, prob)}
+
+    ${blocco('costi', () => `
+      <p class="nota">La spunta a sinistra dice se il costo è incluso: toglila per escluderlo senza cancellarlo.</p>
       <div class="lista" style="margin-top:14px">${S.costi.map((c, n) => `
         <div class="costo ${c.on === false ? 'off' : ''}">
           <input type="checkbox" class="radio" data-on="${n}" ${c.on === false ? '' : 'checked'} aria-label="Incluso nel prezzo" title="Incluso">
@@ -440,43 +530,56 @@ function disegnaInput() {
           <button type="button" class="del" data-del="costi.${n}" aria-label="Elimina voce">✕</button>
         </div>`).join('')}</div>
       <button type="button" data-add="costi">+ Aggiungi costo</button>
-    </section>
+      <p class="nota">«Per il gruppo» (guida, chiese…) si divide tra i paganti.</p>`, r, prob)}
 
-    <section class="card"><h2>Margine</h2>
-      <div class="seg" role="group" aria-label="Tipo di margine">
+    ${blocco('marg', () => `
+      <div class="seg" role="group" aria-label="Tipo di margine" style="margin-top:10px">
         <button type="button" data-modo="pct" aria-pressed="${S.margine.modo === 'pct'}">% sul costo</button>
         <button type="button" data-modo="eur" aria-pressed="${S.margine.modo === 'eur'}">€ fissi a persona</button></div>
       <div class="riga g2" style="margin-top:12px">${S.margine.modo === 'pct' ? campo('Margine %', 'margine.pct', S.margine.pct) : campo('Euro in più a persona', 'margine.eur', S.margine.eur)}${campo('Sconto bambino proposto %', 'bimbo.sconto', S.bimbo?.sconto ?? 30)}</div>
-      <p class="nota">Il prezzo del bambino lo propone l'app con questo sconto; nel riquadro dei prezzi si può scrivere a mano.</p>
-    </section>
+      <p class="nota">Il prezzo del bambino lo propone l'app con questo sconto; nella scheda Prezzi si può scrivere a mano.</p>`, r, prob)}
 
-    <section class="card"><h2>Viaggio</h2>
-      <div class="riga g4">${campo('Giorni', 'viaggio.giorni', v.giorni)}<div><label>Notti (dalle tappe)</label><input type="text" class="num" value="${esc(v.notti)}" readonly tabindex="-1"></div>${campo('Pasti fuori con solo colazione', 'viaggio.pastiCol', v.pastiCol)}</div>
-      <p class="nota">Ogni notte in mezza pensione toglie 1 pasto fuori (la cena), ogni notte in pensione completa ne toglie 2 (cena e pranzo).</p>
-    </section>`;
+    <button type="button" class="blu vedi solo-tel" data-tab="prezzi">Vedi i prezzi →</button>`;
 }
-let daEliminare = false, rinomina = false;
+let daEliminare = false, rinomina = false, apriV = false;
 function disegnaViaggi() {
-  $('viaggi').innerHTML = `<div><label for="vSel">Viaggio</label><select id="vSel">${D.viaggi.map(v => `<option value="${esc(v.id)}" ${v.id === S.id ? 'selected' : ''}>${esc(v.nome)}</option>`).join('')}</select></div>
-    ${rinomina ? `<div><label for="vNome">Nuovo nome</label><input type="text" id="vNome" value="${esc(S.nome)}"></div><button type="button" class="pri" data-v="fatto">Fatto</button>` : `<button type="button" data-v="rinomina">Rinomina</button>`}
+  $('titolo').textContent = S.nome || 'Viaggio';
+  $('viaggi').hidden = !apriV; $('apriViaggi').setAttribute('aria-expanded', apriV); $('apriViaggi').textContent = apriV ? 'Chiudi ▴' : 'Viaggi ▾';
+  if (!apriV) { $('viaggi').innerHTML = ''; return; }
+  $('viaggi').innerHTML = `${D.viaggi.length > 1 ? `<div><label for="vSel">Apri un altro viaggio</label><select id="vSel">${D.viaggi.map(v => `<option value="${esc(v.id)}" ${v.id === S.id ? 'selected' : ''}>${esc(v.nome)}</option>`).join('')}</select></div>` : ''}
+    ${rinomina ? `<div><label for="vNome">Nome del viaggio</label><input type="text" id="vNome" value="${esc(S.nome)}"></div><button type="button" class="pri" data-v="fatto">Fatto</button>` : `<button type="button" data-v="rinomina">Rinomina</button>`}
     <button type="button" data-v="nuovo">+ Nuovo</button><button type="button" data-v="duplica">Duplica</button><button type="button" class="x" data-v="elimina">Elimina</button>
     ${daEliminare ? `<div class="conf">Eliminare «${esc(S.nome)}» per tutti? <button type="button" data-v="si">Sì, elimina</button><button type="button" class="x" data-v="no">No</button></div>` : ''}`;
 }
-$('viaggi').addEventListener('change', e => { if (e.target.id === 'vSel') { S = D.viaggi.find(v => v.id === e.target.value); D.attivo = S.id; daEliminare = false; rinomina = false; tutto(); try { localStorage.setItem(LS + '-attivo', S.id); } catch {} } });
+$('apriViaggi').addEventListener('click', () => { apriV = !apriV; daEliminare = false; rinomina = false; disegnaViaggi(); });
+$('viaggi').addEventListener('change', e => { if (e.target.id === 'vSel') { S = D.viaggi.find(v => v.id === e.target.value); D.attivo = S.id; daEliminare = false; rinomina = false; apriV = false; aperto = null; tutto(); try { localStorage.setItem(LS + '-attivo', S.id); } catch {} } });
 $('viaggi').addEventListener('keydown', e => { if (e.target.id === 'vNome' && e.key === 'Enter') { rinomina = false; disegnaViaggi(); } });
-$('viaggi').addEventListener('input', e => { if (e.target.id === 'vNome') { S.nome = e.target.value; const o = $('vSel').selectedOptions[0]; if (o) o.textContent = S.nome; salva(); } });
+$('viaggi').addEventListener('input', e => { if (e.target.id === 'vNome') { S.nome = e.target.value; $('titolo').textContent = S.nome || 'Viaggio'; const o = $('vSel')?.selectedOptions[0]; if (o) o.textContent = S.nome; salva(); } });
 $('viaggi').addEventListener('click', e => {
   const a = e.target.closest('button')?.dataset.v; if (!a) return;
   if (a === 'nuovo' || a === 'duplica') {
     const base = a === 'nuovo' ? ESEMPIO() : JSON.parse(JSON.stringify(S));
     const v = Object.assign(base, {id: nid(), nome: a === 'nuovo' ? 'Nuovo viaggio' : S.nome + ' (copia)', leva: 0});
-    D.viaggi.push(v); S = v; D.attivo = v.id; daEliminare = false; rinomina = true; tutto(); salva(); $('vNome').select();
+    D.viaggi.push(v); S = v; D.attivo = v.id; daEliminare = false; rinomina = true; aperto = null; tutto(); salva(); $('vNome').select();
   } else if (a === 'elimina') { if (D.viaggi.length < 2) { toast('È l\'unico viaggio: creane un altro prima'); return; } daEliminare = true; disegnaViaggi(); }
   else if (a === 'no') { daEliminare = false; disegnaViaggi(); }
   else if (a === 'rinomina') { rinomina = true; disegnaViaggi(); $('vNome').select(); }
-  else if (a === 'fatto') { rinomina = false; disegnaViaggi(); }
+  else if (a === 'fatto') { rinomina = false; apriV = false; disegnaViaggi(); }
   else if (a === 'si') { D.viaggi = D.viaggi.filter(v => v !== S); S = D.viaggi[0]; D.attivo = S.id; daEliminare = false; tutto(); salva(); }
 });
+// ===== Schede e riquadri =====
+let scheda = 'dati';
+function vaiScheda(t) {
+  scheda = t; document.body.classList.toggle('t-dati', t === 'dati'); document.body.classList.toggle('t-prezzi', t === 'prezzi');
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === t));
+  try { localStorage.setItem(LS + '-scheda', t); } catch {}
+  if (matchMedia('(max-width:900px)').matches) scrollTo({top: 0});
+}
+$('tabs').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.tab; if (t) vaiScheda(t); });
+function apri(id, scorri = true) {
+  aperto = aperto === id ? null : id; disegnaInput();
+  if (aperto && scorri) { const el = document.querySelector(`[data-b="${id}"]`); if (el) { const y = el.getBoundingClientRect().top + scrollY - ($('tabs').offsetHeight || 0) - 8; scrollTo({top: y}); } }
+}
 function notaPasti() { const r = calcola(); return `Pasti fuori: ${r.pasti} (dipendono dal trattamento degli alberghi)${r.rist.length ? `, di cui ${r.ristPasti} nei ristoranti con preventivo e ${r.medi} a prezzo medio` : ', tutti a prezzo medio'}.`; }
 const tutto = () => { sistemaTappe(); disegnaViaggi(); disegnaInput(); disegnaRisultati(); };
 
@@ -492,18 +595,21 @@ $('input').addEventListener('input', e => {
   setPath(k, testo ? e.target.value : num(e.target.value));
   if (/^tappe\.\d+\.notti$/.test(k)) { sistemaTappe(); const ro = document.querySelector('input[readonly]'); if (ro) ro.value = S.viaggio.notti; }
   if (k === 'viaggio.giorni' || /notti$/.test(k)) $('sottotitolo').textContent = `${S.viaggio.giorni} giorni · ${S.viaggio.notti} notti`;
-  disegnaRisultati(); if ($('pastiNota')) $('pastiNota').textContent = notaPasti(); salva();
+  disegnaRisultati(); aggiornaTeste(); if ($('pastiNota')) $('pastiNota').textContent = notaPasti(); salva();
 });
 $('input').addEventListener('change', e => {
   const t = e.target;
   if (t.name && t.name.startsWith('alb-')) { const tp = S.tappe.find(x => x.id === t.dataset.tappa); if (tp) tp.albergo = t.value; tutto(); salva(); }
   else if (t.name === 'bus') { S.bus = t.value; tutto(); salva(); }
-  else if (t.id === 'autoOn') { S.auto.on = t.checked; disegnaRisultati(); salva(); }
-  else if (t.dataset.on !== undefined) { S[t.dataset.l || 'costi'][t.dataset.on].on = t.checked; t.closest('.costo').classList.toggle('off', !t.checked); disegnaRisultati(); salva(); }
+  else if (t.id === 'autoOn') { S.auto.on = t.checked; disegnaRisultati(); aggiornaTeste(); salva(); }
+  else if (t.dataset.on !== undefined) { S[t.dataset.l || 'costi'][t.dataset.on].on = t.checked; t.closest('.costo').classList.toggle('off', !t.checked); disegnaRisultati(); aggiornaTeste(); if ($('pastiNota')) $('pastiNota').textContent = notaPasti(); salva(); }
   else if (t.tagName === 'SELECT') disegnaInput();
 });
 $('input').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.apri) { apri(b.dataset.apri); return; }
+  if (b.dataset.avanti) { const i = BLOCCHI.indexOf(b.dataset.avanti); aperto = null; apri(BLOCCHI[i + 1]); return; }
+  if (b.dataset.tab) { vaiScheda(b.dataset.tab); return; }
   if (b.dataset.add) {
     const id = nid();
     if (b.dataset.add === 'alberghi') S.alberghi.push({id, nome: 'Nuovo albergo', tratt: 'col', base: 'camera', p: [0,0,0,0], tappa: b.dataset.tappa || S.tappe[0].id});
@@ -533,16 +639,18 @@ function mostraAnnulla(nome) {
   document.body.append(d); setTimeout(() => d.remove(), 6000);
 }
 $('ris').addEventListener('input', e => {
-  if (e.target.id === 'pbIn') { const v = e.target.value.trim(); S.bimbo = S.bimbo || {sconto: 30}; S.bimbo.prezzo = v === '' ? null : num(v); disegnaRisultati(); salva(); return; }
+  if (e.target.id === 'pbIn') { const v = e.target.value.trim(); S.bimbo = S.bimbo || {sconto: 30}; S.bimbo.prezzo = v === '' ? null : num(v); disegnaRisultati(); aggiornaTeste(); salva(); return; }
   if (e.target.id !== 'leva') return;
   S.leva = num(e.target.value);
   const fuoco = document.activeElement === e.target;
-  disegnaRisultati(); if (fuoco) $('leva').focus(); salva();
+  disegnaRisultati(); if (fuoco) $('leva').focus(); aggiornaTeste(); salva();
 });
 $('ris').addEventListener('click', async e => {
   const id = e.target.id;
   const ra = e.target.closest('tr[data-alb]'); if (ra) { const t = S.tappe.find(x => x.id === ra.dataset.tappa); if (t) t.albergo = ra.dataset.alb; tutto(); salva(); return; }
-  if (id === 'levaZero') { S.leva = 0; disegnaRisultati(); salva(); }
+  const vai = e.target.closest('[data-vai]'); if (vai) { aperto = null; vaiScheda('dati'); apri(vai.dataset.vai); return; }
+  if (id === 'dettBtn') { mostraDett = !mostraDett; disegnaRisultati(); if (mostraDett) $('dettBtn').scrollIntoView({block: 'start', behavior: 'smooth'}); return; }
+  if (id === 'levaZero') { S.leva = 0; disegnaRisultati(); aggiornaTeste(); salva(); }
   if (id === 'pbProp') { S.bimbo.prezzo = null; disegnaRisultati(); salva(); }
   if (id === 'copia') {
     const r = calcola();
@@ -618,6 +726,7 @@ $('esci').addEventListener('click', () => {
   try { localStorage.removeItem(LS + '-pin'); localStorage.removeItem(LS); } catch {}
   location.reload();
 });
+try { const t = localStorage.getItem(LS + '-scheda'); if (t === 'prezzi') vaiScheda('prezzi'); } catch {}
 avvio();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
