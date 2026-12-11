@@ -330,6 +330,7 @@ function problemi(r) {
   r.righe.filter(x => x.manca).forEach(x => err(`L'albergo scelto non ha il prezzo della ${x.t.toLowerCase()}.`, 'alb'));
   if (!r.paganti) err('Scrivi quante camere ci sono.', 'pers');
   r.righe.filter(x => x.troppi).forEach(x => err(`Troppi bambini in ${x.t.toLowerCase()}: al massimo ${x.maxB}, serve almeno un adulto per camera.`, 'pers'));
+  if (r.grat && r.paganti && r.grat >= r.paganti / 10) avv(`${r.grat} persone gratis su ${r.paganti} paganti: è giusto? Se intendevi «1 gratis ogni ${r.grat}», scrivilo nel riquadro Albergo e qui metti 0.`, 'pers');
   if (!r.b) err('Aggiungi almeno un pullman.', 'bus');
   else if (!(num(r.b.costo) > 0)) avv('Il pullman scelto non ha il costo.', 'bus');
   if (over) err(`Siete ${r.totPers} persone ma ci sono ${r.posti} posti: ne mancano ${r.totPers - r.posti}. Scegli un pullman più grande o aggiungi l'auto in più.`, 'bus');
@@ -397,7 +398,7 @@ function disegnaRisultati() {
       ${r.tap.filter(x => x.gratH).map(x => `<span>Gratuità ${esc(x.h.nome)} (1 ogni ${x.ogni}): ${x.gratH} × ${fmt(x.notteD * x.n)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
       ${r.gratVoci.map(x => `<span>Gratuità ${esc(x.nome)} (1 ogni ${x.ogni}): ${x.n} × ${fmt(x.v)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
       ${r.grat || r.rispH || r.gratVoci.length ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
-      ${r.grat ? `<span>Gratuità: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}` : ''}
+      ${r.grat ? `<span>Persone gratis: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}` : ''}
       <span>Margine che resta</span><b>${fmt(r.margTot)}</b>
       <span>Paganti</span><b>${r.paganti}</b>
       <span>Pasti fuori${r.mpN || r.pcN ? ` (${num(S.viaggio.pastiCol)}${r.mpN ? ' − ' + r.mpN + ' mezza pens.' : ''}${r.pcN ? ' − ' + (2 * r.pcN) + ' pens. completa' : ''})` : ''}</span><b>${r.pasti}</b>
@@ -426,7 +427,7 @@ function testa(id, r, prob) {
       return `${S.tappe.length > 1 ? esc(nomeTappa(x.t, i)) + ': ' : ''}${x.h ? esc(x.h.nome) : 'nessun albergo'} · ${plur(x.n, 'notte', 'notti')}${x.h ? ' · ' + TRATT[x.h.tratt] : ''}${n > 1 ? ` (${n} da confrontare)` : ''}`; }).join(' / ');
   } else if (id === 'pers') {
     tit = 'Persone e camere';
-    sum = `${plur(r.paganti, 'pagante', 'paganti')}${r.nB ? `, di cui ${plur(r.nB, 'bambino', 'bambini')}${r.fasce[1].n ? ` (${r.fasce[1].n} sotto i 7)` : ''}` : ''} · ${r.grat ? plur(r.grat, 'gratuità', 'gratuità') : 'nessuna gratuità'}`;
+    sum = `${plur(r.paganti, 'pagante', 'paganti')}${r.nB ? `, di cui ${plur(r.nB, 'bambino', 'bambini')}${r.fasce[1].n ? ` (${r.fasce[1].n} sotto i 7)` : ''}` : ''} · ${r.grat ? plur(r.grat, 'persona gratis', 'persone gratis') : 'nessuna persona gratis'}`;
   } else if (id === 'bus') {
     tit = 'Pullman';
     sum = r.b ? `${esc(r.b.nome)} · ${plur(num(r.b.posti), 'posto', 'posti')} · ${fmt(num(r.b.costo))}${S.auto.on ? ' + auto' : ''}` : 'Nessun pullman';
@@ -501,8 +502,8 @@ function disegnaInput() {
         <td><input type="text" class="num" inputmode="numeric" data-k="piccoli.${i}" value="${esc(fmtIn((S.piccoli || [])[i] || 0))}" aria-label="Bambini sotto i 7 anni in ${TIPI[i].toLowerCase()}"></td>
         <td><input type="text" class="num" inputmode="numeric" data-k="bambini.${i}" value="${esc(fmtIn((S.bambini || [])[i] || 0))}" aria-label="Bambini dai 7 anni in ${TIPI[i].toLowerCase()}"></td></tr>`).join('')}
       </tbody></table>
-      <div class="riga g2" style="margin-top:10px">${campo('Gratuità (persone)', 'grat', S.grat)}<div></div></div>
-      <p class="nota">Le gratuità sono persone in più: costano come una persona in doppia e si pagano con l'avanzo, quindi abbassano il margine totale ma non il prezzo dei paganti.</p>`, r, prob)}
+      <div class="riga g2" style="margin-top:10px">${campo('Persone gratis (numero)', 'grat', S.grat)}<div></div></div>
+      <p class="nota">Scrivi <b>quante persone</b> non pagano (es. 2). Sono in più rispetto alle camere: costano come una persona in doppia e si pagano con l'avanzo. La regola «1 gratis ogni 20» dell'albergo va invece nel riquadro Albergo (e per musei e ristoranti nella loro riga).</p>`, r, prob)}
 
     ${blocco('bus', () => `
       <div class="lista" style="margin-top:10px">${S.pullman.length ? '' : '<p class="nota">Nessun pullman: aggiungine uno.</p>'}${S.pullman.map((b, n) => `
