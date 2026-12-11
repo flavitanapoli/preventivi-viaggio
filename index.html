@@ -61,7 +61,7 @@ button.x{border-color:var(--line);color:var(--mut);padding:8px 12px}
 .lista{display:grid;gap:10px;margin-bottom:12px}
 .costo{display:grid;grid-template-columns:30px minmax(0,1fr) 140px 90px 90px 44px;grid-template-areas:"c n t v g d";gap:8px;align-items:end}
 .og label{font-size:12px;margin:0 0 2px;white-space:nowrap}
-@media(max-width:600px){.og{display:flex;align-items:center;justify-content:flex-end;gap:10px}.og label{font-size:14px;margin:0}.og input{max-width:110px}}
+@media(max-width:600px){.og{display:flex;align-items:center;justify-content:flex-end;gap:10px}.og label{font-size:14px;margin:0}.og input{max-width:110px}.rist>.og:nth-child(3),.rist>.og:nth-child(4){display:block}.rist>.og:nth-child(3) label,.rist>.og:nth-child(4) label{margin:0 0 2px}.rist>.og:nth-child(3) input,.rist>.og:nth-child(4) input{max-width:none}}
 .costo.off>:not(.radio):not(.del){opacity:.5}
 .costo>:nth-child(1){grid-area:c}.costo>:nth-child(2){grid-area:n}.costo>:nth-child(3){grid-area:t}.costo>:nth-child(4){grid-area:v}.costo>:nth-child(5){grid-area:g}.costo>:nth-child(6){grid-area:d}
 @media(max-width:600px){.costo{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 44px;grid-template-areas:"c n n d" "t t v v" "g g g g";padding-bottom:10px;border-bottom:1px solid var(--line)}}
@@ -102,6 +102,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--rbar);margin:6px 0 0
 .meter.over i{background:var(--red)}
 details{font-size:14px;color:var(--rmut)}
 .conf-alb h3{font-size:17px;margin-bottom:6px}.conf-alb tr[data-alb]{cursor:pointer}.conf-alb tr.sel td{font-weight:700}.conf-alb td:first-child{max-width:40vw}
+.sotto{font-size:17px;margin:18px 0 8px}
 .dett h3{font-size:17px;margin-bottom:10px}.dett .kv span{overflow-wrap:anywhere}
 .tot2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:2px solid var(--rink);margin-top:10px;padding-top:10px;font-weight:600}
 .tot2 b{font:700 clamp(26px,6vw,34px)/1 "Inter Tight",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -166,6 +167,7 @@ const ESEMPIO = () => ({
   pullman: [], bus: '',
   auto: {on: false, costo: 0, posti: 0},
   costi: [],
+  ristoranti: [],
   camere: [6, 22, 8, 3],
   bambini: [0, 0, 0, 0],
   bimbo: {sconto: 30, prezzo: null},
@@ -230,7 +232,10 @@ function calcola(scelta = {}) {
   const hs = tap.filter(x => x.h);
   const h = hs[0]?.h || null;
   const pasti = Math.max(0, num(v.pastiCol) - mpN - 2 * pcN);
-  const pastiTot = pasti * num(v.costoPasto) + bev;
+  const rist = (S.ristoranti || []).filter(x => x.on !== false).map(x => ({nome: x.nome, v: num(x.v), k: Math.max(0, Math.round(num(x.pasti))), ogni: Math.floor(num(x.ogni))}));
+  const ristPasti = rist.reduce((a, x) => a + x.k, 0), ristCosto = rist.reduce((a, x) => a + x.v * x.k, 0);
+  const medi = Math.max(0, pasti - ristPasti);
+  const pastiTot = medi * num(v.costoPasto) + ristCosto + bev;
   let pp = 0, fissi = 0;
   const voci = [], vociFisse = [];
   for (const c of S.costi) {
@@ -266,10 +271,10 @@ function calcola(scelta = {}) {
   const costoBmax = nB ? Math.max(...conB.map(x => x.costoB)) : costoBmed;
   const incasso = righe.reduce((a, r) => a + r.prezzo * r.a, 0) + pb * nB;
   const costoPag = righe.reduce((a, r) => a + r.costo * r.a + r.costoB * r.b, 0);
-  const gratVoci = voci.filter(x => x.ogni > 0).map(x => { const n = Math.floor(totPers / (x.ogni + 1)); return {nome: x.nome, ogni: x.ogni, n, v: x.v, risp: n * x.v}; });
+  const gratVoci = [...voci, ...rist.map(x => ({nome: x.nome, v: x.v * x.k, ogni: x.ogni}))].filter(x => x.ogni > 0).map(x => { const n = Math.floor(totPers / (x.ogni + 1)); return {nome: x.nome, ogni: x.ogni, n, v: x.v, risp: n * x.v}; });
   const rispV = gratVoci.reduce((a, x) => a + x.risp, 0);
   const costoTot = costoPag + costoGrat - rispH - rispV;
-  return {h, tap, mpN, pcN, bev, bevPasti, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoPag, costoTot, rispH, gratVoci, avanzo: incasso - costoPag + rispH + rispV, margTot: incasso - costoTot};
+  return {rist, ristPasti, medi, h, tap, mpN, pcN, bev, bevPasti, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoPag, costoTot, rispH, gratVoci, avanzo: incasso - costoPag + rispH + rispV, margTot: incasso - costoTot};
 }
 
 // ===== Pannello risultati =====
@@ -278,6 +283,7 @@ function disegnaRisultati() {
   const tieni = document.activeElement?.id === 'pbIn' ? $('bBox') : null;
   const over = !!r.b && r.totPers > r.posti;
   const errori = [];
+  if (r.ristPasti > r.pasti) errori.push(`Hai segnato ${r.ristPasti} pasti nei ristoranti, ma i pasti fuori sono ${r.pasti}: controlla i ristoranti o il trattamento degli alberghi.`);
   if (!S.alberghi.length) errori.push('Aggiungi almeno un albergo.');
   else r.tap.forEach((x, i) => { if (!x.h) errori.push(`Manca l'albergo per la ${nomeTappa(x.t, i) || 'tappa'}.`); });
   r.tap.forEach((x, i) => { if (!(x.n > 0)) errori.push(`Scrivi le notti della ${nomeTappa(x.t, i) || 'tappa'}.`); });
@@ -324,7 +330,7 @@ function disegnaRisultati() {
       ${r.tap.filter(x => x.gratH).map(x => `<span>Gratuità ${esc(x.h.nome)} (1 ogni ${x.ogni}): ${x.gratH} × ${fmt(x.notteD * x.n)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
       ${r.gratVoci.map(x => `<span>Gratuità ${esc(x.nome)} (1 ogni ${x.ogni}): ${x.n} × ${fmt(x.v)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
       ${r.grat || r.rispH || r.gratVoci.length ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
-      <span>Gratuità: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}
+      ${r.grat ? `<span>Gratuità: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}` : ''}
       <span>Margine che resta</span><b>${fmt(r.margTot)}</b>
       <span>Pasti fuori${r.mpN || r.pcN ? ` (${num(S.viaggio.pastiCol)}${r.mpN ? ' − ' + r.mpN + ' mezza pens.' : ''}${r.pcN ? ' − ' + (2 * r.pcN) + ' pens. completa' : ''})` : ''}</span><b>${r.pasti}</b>
     </div>
@@ -332,7 +338,8 @@ function disegnaRisultati() {
       <h3>Costo a persona, in doppia</h3>
       <div class="kv">
         ${r.tap.filter(x => x.h).map((x, i) => `<span>${S.tappe.length > 1 ? esc(nomeTappa(x.t, S.tappe.indexOf(x.t))) + ', ' : 'Albergo, '}${esc(x.h.nome)}: ${eur2.format(x.notteD)} × ${x.n} ${x.n === 1 ? 'notte' : 'notti'}</span><b>${eur2.format(x.notteD * x.n)}</b>`).join('')}
-        <span>Pasti fuori: ${r.pasti} × ${eur2.format(num(S.viaggio.costoPasto))}</span><b>${eur2.format(r.pastiTot - r.bev)}</b>
+        ${r.rist.filter(x => x.k).map(x => `<span>${esc(x.nome)}: ${x.k} × ${eur2.format(x.v)}</span><b>${eur2.format(x.v * x.k)}</b>`).join('')}
+        ${r.medi ? `<span>${r.rist.length ? 'Altri pasti' : 'Pasti fuori'} a prezzo medio: ${r.medi} × ${eur2.format(num(S.viaggio.costoPasto))}</span><b>${eur2.format(r.medi * num(S.viaggio.costoPasto))}</b>` : ''}
         ${r.bev ? `<span>Bevande ai pasti in albergo (${r.bevPasti})</span><b>${eur2.format(r.bev)}</b>` : ''}
         ${r.voci.map(x => `<span>${esc(x.nome)}${x.nota ? ': ' + esc(x.nota) : ''}</span><b>${eur2.format(x.v)}</b>`).join('')}
         ${r.paganti ? `
@@ -405,8 +412,21 @@ function disegnaInput() {
     </section>
 
     <section class="card"><h2>Pasti e altri costi</h2>
-      <div class="riga g2">${campo('Costo medio di un pasto, a persona €', 'viaggio.costoPasto', v.costoPasto)}<div></div></div>
-      <p class="nota">La spunta a sinistra di ogni costo dice se è incluso: toglila per escluderlo senza cancellarlo (es. il battello). I pasti fuori dipendono dal trattamento degli alberghi (vedi «Viaggio»).</p>
+      <h3 class="sotto">Ristoranti con preventivo</h3>
+      <div class="lista">${(S.ristoranti || []).map((c, n) => `
+        <div class="costo rist ${c.on === false ? 'off' : ''}">
+          <input type="checkbox" class="radio" data-on="${n}" data-l="ristoranti" ${c.on === false ? '' : 'checked'} aria-label="Incluso nel prezzo">
+          <input type="text" data-k="ristoranti.${n}.nome" value="${esc(c.nome)}" aria-label="Nome ristorante">
+          <div class="og"><label for="rp${n}">Pasti</label><input type="text" class="num" inputmode="numeric" id="rp${n}" data-k="ristoranti.${n}.pasti" value="${esc(fmtIn(c.pasti ?? 1))}"></div>
+          <div class="og"><label for="rv${n}">€ a persona</label><input type="text" class="num" inputmode="decimal" id="rv${n}" data-k="ristoranti.${n}.v" value="${esc(fmtIn(c.v))}"></div>
+          <div class="og"><label for="ro${n}">1 gratis ogni</label><input type="text" class="num" inputmode="numeric" id="ro${n}" data-k="ristoranti.${n}.ogni" value="${esc(fmtIn(c.ogni || ''))}" placeholder="—"></div>
+          <button type="button" class="del" data-del="ristoranti.${n}" aria-label="Elimina ristorante">✕</button>
+        </div>`).join('')}</div>
+      <button type="button" data-add="ristoranti">+ Aggiungi ristorante</button>
+      <div class="riga g2" style="margin-top:14px">${campo('Prezzo medio per gli altri pasti, a persona €', 'viaggio.costoPasto', v.costoPasto)}<div></div></div>
+      <p class="nota" id="pastiNota">${notaPasti()}</p>
+      <h3 class="sotto">Altri costi</h3>
+      <p class="nota">La spunta a sinistra di ogni costo dice se è incluso: toglila per escluderlo senza cancellarlo (es. il battello).</p>
       <div class="lista" style="margin-top:14px">${S.costi.map((c, n) => `
         <div class="costo ${c.on === false ? 'off' : ''}">
           <input type="checkbox" class="radio" data-on="${n}" ${c.on === false ? '' : 'checked'} aria-label="Incluso nel prezzo" title="Incluso">
@@ -457,6 +477,7 @@ $('viaggi').addEventListener('click', e => {
   else if (a === 'fatto') { rinomina = false; disegnaViaggi(); }
   else if (a === 'si') { D.viaggi = D.viaggi.filter(v => v !== S); S = D.viaggi[0]; D.attivo = S.id; daEliminare = false; tutto(); salva(); }
 });
+function notaPasti() { const r = calcola(); return `Pasti fuori: ${r.pasti} (dipendono dal trattamento degli alberghi)${r.rist.length ? `, di cui ${r.ristPasti} nei ristoranti con preventivo e ${r.medi} a prezzo medio` : ', tutti a prezzo medio'}.`; }
 const tutto = () => { sistemaTappe(); disegnaViaggi(); disegnaInput(); disegnaRisultati(); };
 
 // ===== Modifiche =====
@@ -471,14 +492,14 @@ $('input').addEventListener('input', e => {
   setPath(k, testo ? e.target.value : num(e.target.value));
   if (/^tappe\.\d+\.notti$/.test(k)) { sistemaTappe(); const ro = document.querySelector('input[readonly]'); if (ro) ro.value = S.viaggio.notti; }
   if (k === 'viaggio.giorni' || /notti$/.test(k)) $('sottotitolo').textContent = `${S.viaggio.giorni} giorni · ${S.viaggio.notti} notti`;
-  disegnaRisultati(); salva();
+  disegnaRisultati(); if ($('pastiNota')) $('pastiNota').textContent = notaPasti(); salva();
 });
 $('input').addEventListener('change', e => {
   const t = e.target;
   if (t.name && t.name.startsWith('alb-')) { const tp = S.tappe.find(x => x.id === t.dataset.tappa); if (tp) tp.albergo = t.value; tutto(); salva(); }
   else if (t.name === 'bus') { S.bus = t.value; tutto(); salva(); }
   else if (t.id === 'autoOn') { S.auto.on = t.checked; disegnaRisultati(); salva(); }
-  else if (t.dataset.on !== undefined) { S.costi[t.dataset.on].on = t.checked; t.closest('.costo').classList.toggle('off', !t.checked); disegnaRisultati(); salva(); }
+  else if (t.dataset.on !== undefined) { S[t.dataset.l || 'costi'][t.dataset.on].on = t.checked; t.closest('.costo').classList.toggle('off', !t.checked); disegnaRisultati(); salva(); }
   else if (t.tagName === 'SELECT') disegnaInput();
 });
 $('input').addEventListener('click', e => {
@@ -489,6 +510,7 @@ $('input').addEventListener('click', e => {
     if (b.dataset.add === 'tappe') S.tappe.push({id, nome: '', notti: 1, albergo: ''});
     if (b.dataset.add === 'pullman') S.pullman.push({id, nome: 'Nuovo pullman', posti: 50, costo: 0});
     if (b.dataset.add === 'costi') S.costi.push({id, nome: 'Nuova voce', tipo: 'pp', v: 0});
+    if (b.dataset.add === 'ristoranti') (S.ristoranti = S.ristoranti || []).push({id, nome: 'Nuovo ristorante', pasti: 1, v: 0});
     sistemaTappe(); if (!S.pullman.some(x => x.id === S.bus)) S.bus = S.pullman[0]?.id || '';
   } else if (b.dataset.del) {
     const [lista, n] = b.dataset.del.split('.'), voce = S[lista][n];
