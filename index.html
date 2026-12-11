@@ -51,7 +51,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:20px;p
 .ico{width:44px;height:44px;border-radius:12px;background:#e4ecf3;display:grid;place-items:center;flex:none}
 .ico svg{width:24px;height:24px;stroke:#1d4e7a;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .bt .tx{flex:1}.bt .tx b{display:block;font:700 18px "Inter Tight",Inter,sans-serif}.bt .tx span{display:block;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
-.bt .tx .st{font-size:14px;font-weight:700;margin-top:2px}.bt .tx .st.ok{color:var(--ok)}.bt .tx .st.no{color:#b8170e}.bt .tx .st.neu{color:var(--mut);font-weight:500}
+.bt .tx .st{font-size:14px;font-weight:700;margin-top:2px}.bt .tx .st.ok{color:var(--ok)}.bt .tx .st.no{color:#b8170e}.bt .tx .st.av{color:#8a5a00}.bt .tx .st.neu{color:var(--mut);font-weight:500}
 .freccia{color:#7d8a96;font-size:22px;flex:none;transition:transform .15s}.aperto .freccia{transform:rotate(90deg)}
 .corpo{padding:4px 16px 16px;border-top:1px solid var(--line)}
 .corpo>h2{display:none}
@@ -240,13 +240,24 @@ const fmtIn = n => String(n ?? '').replace('.', ',');
 const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 2600); };
 
 // ===== Calcolo =====
+// Pullman proposto: il più economico che ha posti per tutti (contando l'auto in più se c'è); si può cambiare a mano
+function pullmanProposto(tot) {
+  const extra = S.auto.on ? num(S.auto.posti ?? 0) : 0, L = S.pullman;
+  if (!L.length) return null;
+  const ok = L.filter(x => num(x.posti) + extra >= tot);
+  const conPrezzo = ok.filter(x => num(x.costo) > 0);
+  if (conPrezzo.length) return conPrezzo.reduce((a, x) => num(x.costo) < num(a.costo) || (num(x.costo) === num(a.costo) && num(x.posti) < num(a.posti)) ? x : a);
+  if (ok.length) return ok.reduce((a, x) => num(x.posti) < num(a.posti) ? x : a);
+  return L.reduce((a, x) => num(x.posti) > num(a.posti) ? x : a);
+}
 function calcola(scelta = {}) {
   sistemaTappe();
   const v = S.viaggio, notti = num(v.notti);
-  const b = S.pullman.find(x => x.id === S.bus) || S.pullman[0];
   const cam = S.camere.map(num), grat = num(S.grat);
   const pers = cam.map((c, i) => c * OCC[i]);
   const paganti = pers.reduce((a, x) => a + x, 0), totPers = paganti + grat;
+  const bAuto = pullmanProposto(totPers), bMan = S.busManuale ? S.pullman.find(x => x.id === S.bus) : null;
+  const b = bMan || bAuto;
   const hotelA = [0,0,0,0], hotelF = [[0,0,0,0],[0,0,0,0]], manca = [false,false,false,false];
   let mpN = 0, pcN = 0, bev = 0, bevPasti = 0, rispH = 0;
   const tap = S.tappe.map(t => {
@@ -317,7 +328,7 @@ function calcola(scelta = {}) {
   const gratVoci = [...voci, ...rist.map(x => ({nome: x.nome, v: x.v * x.k, ogni: x.ogni}))].filter(x => x.ogni > 0).map(x => { const n = Math.floor(totPers / (x.ogni + 1)); return {nome: x.nome, ogni: x.ogni, n, v: x.v, risp: n * x.v}; });
   const rispV = gratVoci.reduce((a, x) => a + x.risp, 0);
   const costoTot = costoPag + costoGrat - rispH - rispV;
-  return {rist, ristPasti, medi, h, tap, mpN, pcN, bev, bevPasti, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, fasce, incasso, costoPag, costoTot, rispH, gratVoci, avanzo: incasso - costoPag + rispH + rispV, margTot: incasso - costoTot};
+  return {rist, ristPasti, medi, h, tap, mpN, pcN, bev, bevPasti, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, fasce, bAuto, busMan: !!bMan, incasso, costoPag, costoTot, rispH, gratVoci, avanzo: incasso - costoPag + rispH + rispV, margTot: incasso - costoTot};
 }
 
 // ===== Pannello risultati =====
@@ -333,6 +344,7 @@ function problemi(r) {
   if (r.grat && r.paganti && r.grat >= r.paganti / 10) avv(`${r.grat} persone gratis su ${r.paganti} paganti: è giusto? Se intendevi «1 gratis ogni ${r.grat}», scrivilo nel riquadro Albergo e qui metti 0.`, 'pers');
   if (!r.b) err('Aggiungi almeno un pullman.', 'bus');
   else if (!(num(r.b.costo) > 0)) avv('Il pullman scelto non ha il costo.', 'bus');
+  if (r.busMan && r.bAuto && r.bAuto !== r.b && r.bAuto.posti * 1 + (S.auto.on ? num(S.auto.posti ?? 0) : 0) >= r.totPers && num(r.bAuto.costo) > 0 && num(r.bAuto.costo) < num(r.b.costo)) avv(`Basterebbe «${r.bAuto.nome}» (${num(r.bAuto.posti)} posti), che costa ${fmt(num(r.b.costo) - num(r.bAuto.costo))} in meno.`, 'bus');
   if (over) err(`Siete ${r.totPers} persone ma ci sono ${r.posti} posti: ne mancano ${r.totPers - r.posti}. Scegli un pullman più grande o aggiungi l'auto in più.`, 'bus');
   if (r.ristPasti > r.pasti) err(`Hai segnato ${r.ristPasti} pasti nei ristoranti, ma i pasti fuori sono ${r.pasti}: controlla i ristoranti o il trattamento degli alberghi.`, 'pasti');
   if (r.medi > 0 && !(num(S.viaggio.costoPasto) > 0)) avv('Manca il prezzo medio dei pasti fuori.', 'pasti');
@@ -420,7 +432,7 @@ let aperto = null;
 const plur = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 function testa(id, r, prob) {
   const v = S.viaggio, mio = prob.find(p => p.b === id);
-  let tit = '', sum = '', st = mio ? ['no', '! ' + mio.t] : ['ok', '✓ completo'];
+  let tit = '', sum = '', st = mio ? [mio.liv === 'avv' ? 'av' : 'no', '! ' + mio.t] : ['ok', '✓ completo'];
   if (id === 'alb') {
     tit = S.tappe.length > 1 ? 'Tappe e alberghi' : 'Albergo';
     sum = `${plur(num(v.giorni), 'giorno', 'giorni')} · ` + r.tap.map((x, i) => { const n = S.alberghi.filter(h => h.tappa === x.t.id).length;
@@ -430,7 +442,7 @@ function testa(id, r, prob) {
     sum = `${plur(r.paganti, 'pagante', 'paganti')}${r.nB ? `, di cui ${plur(r.nB, 'bambino', 'bambini')}${r.fasce[1].n ? ` (${r.fasce[1].n} sotto i 7)` : ''}` : ''} · ${r.grat ? plur(r.grat, 'persona gratis', 'persone gratis') : 'nessuna persona gratis'}`;
   } else if (id === 'bus') {
     tit = 'Pullman';
-    sum = r.b ? `${esc(r.b.nome)} · ${plur(num(r.b.posti), 'posto', 'posti')} · ${fmt(num(r.b.costo))}${S.auto.on ? ' + auto' : ''}` : 'Nessun pullman';
+    sum = r.b ? `${esc(r.b.nome)} · ${plur(num(r.b.posti), 'posto', 'posti')} · ${fmt(num(r.b.costo))}${S.auto.on ? ' + auto' : ''}${S.pullman.length > 1 ? (r.busMan ? ' · scelto a mano' : ' · proposto dall\'app') : ''}` : 'Nessun pullman';
     if (!mio && r.b) st = ['ok', `✓ ${r.totPers} persone su ${r.posti} posti`];
   } else if (id === 'pasti') {
     tit = 'Pasti';
@@ -507,13 +519,15 @@ function disegnaInput() {
 
     ${blocco('bus', () => `
       <div class="lista" style="margin-top:10px">${S.pullman.length ? '' : '<p class="nota">Nessun pullman: aggiungine uno.</p>'}${S.pullman.map((b, n) => `
-        <div class="voce ${b.id === S.bus ? 'sel' : ''}">
-          <div class="testa"><input class="radio" type="radio" name="bus" value="${b.id}" ${b.id === S.bus ? 'checked' : ''} aria-label="Scegli questo pullman">
+        <div class="voce ${b === r.b ? 'sel' : ''}">
+          ${b === r.bAuto ? '<p class="nota" style="margin:0;font-weight:600;color:#1d4e7a">Proposto dall\'app: il più economico con posti per tutti</p>' : ''}
+          <div class="testa"><input class="radio" type="radio" name="bus" value="${b.id}" ${b === r.b ? 'checked' : ''} aria-label="Usa questo pullman">
             <input type="text" data-k="pullman.${n}.nome" value="${esc(b.nome)}" aria-label="Nome pullman">
             <button type="button" class="del" data-del="pullman.${n}" aria-label="Elimina pullman">✕</button></div>
           <div class="riga g2">${campo('Posti', `pullman.${n}.posti`, b.posti)}${campo('Costo totale €', `pullman.${n}.costo`, b.costo)}</div>
         </div>`).join('')}</div>
       <button type="button" data-add="pullman">+ Aggiungi pullman</button>
+      ${r.busMan ? `<p class="nota">Pullman scelto a mano. <button type="button" id="busAuto" style="margin-left:6px">Torna alla scelta dell'app</button></p>` : `<p class="nota">L'app usa il pullman più economico con posti per tutti. Tocca il pallino per sceglierne un altro.</p>`}
       <div class="voce" style="margin-top:12px">
         <div class="testa"><input class="radio" type="checkbox" id="autoOn" ${S.auto.on ? 'checked' : ''}><label for="autoOn" style="margin:0;color:var(--ink);font-weight:600">Auto in più</label></div>
         <div class="riga g2">${campo('Posti', 'auto.posti', S.auto.posti ?? 8)}${campo('Costo totale €', 'auto.costo', S.auto.costo)}</div>
@@ -624,8 +638,8 @@ $('input').addEventListener('input', e => {
 $('input').addEventListener('change', e => {
   const t = e.target;
   if (t.name && t.name.startsWith('alb-')) { const tp = S.tappe.find(x => x.id === t.dataset.tappa); if (tp) tp.albergo = t.value; tutto(); salva(); }
-  else if (t.name === 'bus') { S.bus = t.value; tutto(); salva(); }
-  else if (t.id === 'autoOn') { S.auto.on = t.checked; disegnaRisultati(); aggiornaTeste(); salva(); }
+  else if (t.name === 'bus') { S.bus = t.value; S.busManuale = t.value !== calcola().bAuto?.id; tutto(); salva(); }
+  else if (t.id === 'autoOn') { S.auto.on = t.checked; tutto(); salva(); }
   else if (t.dataset.on !== undefined) { S[t.dataset.l || 'costi'][t.dataset.on].on = t.checked; t.closest('.costo').classList.toggle('off', !t.checked); disegnaRisultati(); aggiornaTeste(); if ($('pastiNota')) $('pastiNota').textContent = notaPasti(); salva(); }
   else if (t.tagName === 'SELECT') disegnaInput();
 });
@@ -651,6 +665,7 @@ $('input').addEventListener('click', e => {
     mostraAnnulla(voce.nome || 'tappa');
   } else if (b.dataset.modo) S.margine.modo = b.dataset.modo;
   else if (b.id === 'okEsempio') S.esempio = false;
+  else if (b.id === 'busAuto') S.busManuale = false;
   else return;
   tutto(); salva();
 });
