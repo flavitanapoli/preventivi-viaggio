@@ -1,5 +1,5 @@
 // Solo la pagina e le icone: i prezzi NON si salvano mai qui, arrivano sempre dal database.
-const CACHE = 'preventivi-v9';
+const CACHE = 'preventivi-v10';
 const FILE = ['./', './index.html', './manifest.json', './icona-192.png', './icona-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILE))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x))))); self.clients.claim(); });

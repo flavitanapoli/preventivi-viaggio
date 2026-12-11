@@ -128,6 +128,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--rbar);margin:6px 0 0
 .meter{height:10px;background:var(--rline);border-radius:5px;overflow:hidden;margin-top:6px}
 .meter i{display:block;height:100%;background:var(--rbar)}
 .meter.over i{background:var(--red)}
+.bimbi{max-width:360px}.bimbi td{border:0;padding:4px 0 4px 8px}.bimbi th{color:var(--mut);text-align:center}.bimbi td:first-child{white-space:nowrap}
 .conf-alb tr[data-alb]{cursor:pointer}.conf-alb tr.sel td{font-weight:700}.conf-alb td:first-child{max-width:40vw}
 .sotto{font-size:17px;margin:18px 0 8px}
 .tot2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:2px solid var(--rink);margin-top:10px;padding-top:10px;font-weight:600}
@@ -182,6 +183,11 @@ const TIPI = ['Singola','Doppia','Tripla','Quadrupla'];
 const TRATT = {col: 'solo colazione', mp: 'mezza pensione', pc: 'pensione completa'};
 const nomeTappa = (t, i) => t.nome || (S.tappe.length > 1 ? `Tappa ${i + 1}` : '');
 const OCC = [1,2,3,4];
+// Fasce di bambini: 0 = dai 7 anni in su, 1 = sotto i 7 anni (da 0 a 2 anni non si contano)
+const FASCE = [
+  {lista: 'bambini', prezzo: 'bimbo', sconto: 'scontoBimbi', scDef: 0, propDef: 30, nome: 'Bambino dai 7 anni', breve: 'dai 7 anni'},
+  {lista: 'piccoli', prezzo: 'piccolo', sconto: 'scontoPiccoli', scDef: 100, propDef: 50, nome: 'Bambino sotto i 7 anni', breve: 'sotto i 7 anni'}];
+const scontoH = (h, f) => Math.min(100, Math.max(0, h[FASCE[f].sconto] === undefined || h[FASCE[f].sconto] === '' ? FASCE[f].scDef : num(h[FASCE[f].sconto])));
 let uid = Date.now();
 const nid = () => 'i' + (uid++).toString(36);
 
@@ -197,6 +203,8 @@ const ESEMPIO = () => ({
   ristoranti: [],
   camere: [6, 22, 8, 3],
   bambini: [0, 0, 0, 0],
+  piccoli: [0, 0, 0, 0],
+  piccolo: {sconto: 50, prezzo: null},
   bimbo: {sconto: 30, prezzo: null},
   grat: 0,
   margine: {modo: 'pct', pct: 10, eur: 0},
@@ -239,15 +247,15 @@ function calcola(scelta = {}) {
   const cam = S.camere.map(num), grat = num(S.grat);
   const pers = cam.map((c, i) => c * OCC[i]);
   const paganti = pers.reduce((a, x) => a + x, 0), totPers = paganti + grat;
-  const hotelA = [0,0,0,0], hotelB = [0,0,0,0], manca = [false,false,false,false];
+  const hotelA = [0,0,0,0], hotelF = [[0,0,0,0],[0,0,0,0]], manca = [false,false,false,false];
   let mpN = 0, pcN = 0, bev = 0, bevPasti = 0, rispH = 0;
   const tap = S.tappe.map(t => {
     const hid = scelta[t.id] ?? t.albergo, n = num(t.notti);
     const h = S.alberghi.find(x => x.id === hid && x.tappa === t.id);
     if (!h) return {t, h: null, n, notteD: 0, gratH: 0, risp: 0};
     const notte = h.p.map((p, i) => h.base === 'camera' ? num(p) / OCC[i] : num(p));
-    const sc = Math.min(100, num(h.scontoBimbi));
-    notte.forEach((x, i) => { hotelA[i] += x * n; hotelB[i] += x * n * (1 - sc / 100); if (pers[i] > 0 && !(num(h.p[i]) > 0)) manca[i] = true; });
+    const sc = [scontoH(h, 0), scontoH(h, 1)];
+    notte.forEach((x, i) => { hotelA[i] += x * n; sc.forEach((v, f) => hotelF[f][i] += x * n * (1 - v / 100)); if (pers[i] > 0 && !(num(h.p[i]) > 0)) manca[i] = true; });
     if (h.tratt === 'mp') mpN += n; else if (h.tratt === 'pc') pcN += n;
     const ph = n * (h.tratt === 'mp' ? 1 : h.tratt === 'pc' ? 2 : 0);
     bevPasti += num(h.bev) > 0 ? ph : 0; bev += ph * num(h.bev);
@@ -277,31 +285,39 @@ function calcola(scelta = {}) {
   const condivisi = busC + autoC + fissi;
   const quota = paganti ? condivisi / paganti : 0;
   const m = S.margine, leva = num(S.leva);
-  const bimbiIn = (S.bambini || [0,0,0,0]).map(num);
   const maxB = cam.map((c, i) => c * (OCC[i] - 1));
-  const bimbi = bimbiIn.map((x, i) => Math.max(0, Math.min(x, maxB[i])));
+  const inF = FASCE.map(f => (S[f.lista] || [0,0,0,0]).map(x => Math.max(0, Math.round(num(x)))));
+  const kF = [[], []];
+  for (let i = 0; i < 4; i++) { kF[0][i] = Math.min(inF[0][i], maxB[i]); kF[1][i] = Math.min(inF[1][i], maxB[i] - kF[0][i]); }
   const righe = TIPI.map((t, i) => {
     const hotel = hotelA[i];
-    const costo = hotel + pastiTot + pp + quota;
-    const costoB = hotelB[i] + pastiTot + pp + quota;
+    const altro = pastiTot + pp + quota;
+    const costo = hotel + altro;
+    const costoF = [hotelF[0][i] + altro, hotelF[1][i] + altro];
     const sugg = m.modo === 'pct' ? costo * (1 + num(m.pct) / 100) : costo + num(m.eur);
     const prezzo = Math.round(sugg * (1 + leva / 100));
-    return {t, i, n: pers[i], b: bimbi[i], a: pers[i] - bimbi[i], troppi: bimbiIn[i] > maxB[i], maxB: maxB[i], camere: cam[i], hotel, costo, costoB, sugg, prezzo, marg: prezzo - costo, manca: manca[i]};
+    const k = [kF[0][i], kF[1][i]], b = k[0] + k[1];
+    return {t, i, n: pers[i], k, b, a: pers[i] - b, troppi: inF[0][i] + inF[1][i] > maxB[i], maxB: maxB[i], camere: cam[i], hotel, costo, costoF, sugg, prezzo, marg: prezzo - costo, manca: manca[i]};
   });
-  const nB = bimbi.reduce((a, x) => a + x, 0);
-  const conB = righe.filter(x => x.b > 0);
-  const baseB = nB ? conB.reduce((a, x) => a + x.prezzo * x.b, 0) / nB : righe[1].prezzo;
-  const pbProp = Math.round(baseB * (1 - num(S.bimbo?.sconto) / 100));
-  const manuale = S.bimbo && S.bimbo.prezzo !== null && S.bimbo.prezzo !== '' && S.bimbo.prezzo !== undefined;
-  const pb = manuale ? num(S.bimbo.prezzo) : pbProp;
-  const costoBmed = nB ? conB.reduce((a, x) => a + x.costoB * x.b, 0) / nB : righe[1].costoB;
-  const costoBmax = nB ? Math.max(...conB.map(x => x.costoB)) : costoBmed;
-  const incasso = righe.reduce((a, r) => a + r.prezzo * r.a, 0) + pb * nB;
-  const costoPag = righe.reduce((a, r) => a + r.costo * r.a + r.costoB * r.b, 0);
+  const fasce = FASCE.map((F, f) => {
+    const con = righe.filter(x => x.k[f] > 0), n = con.reduce((a, x) => a + x.k[f], 0);
+    const base = n ? con.reduce((a, x) => a + x.prezzo * x.k[f], 0) / n : righe[1].prezzo;
+    const cfg = S[F.prezzo] || {};
+    const sc = cfg.sconto === undefined ? F.propDef : num(cfg.sconto);
+    const prop = Math.round(base * (1 - sc / 100));
+    const manuale = cfg.prezzo !== null && cfg.prezzo !== '' && cfg.prezzo !== undefined;
+    const prezzo = manuale ? num(cfg.prezzo) : prop;
+    const costoMed = n ? con.reduce((a, x) => a + x.costoF[f] * x.k[f], 0) / n : righe[1].costoF[f];
+    const costoMax = n ? Math.max(...con.map(x => x.costoF[f])) : costoMed;
+    return {f, F, n, sc, prop, manuale, prezzo, costoMed, costoMax};
+  });
+  const nB = fasce[0].n + fasce[1].n;
+  const incasso = righe.reduce((a, r) => a + r.prezzo * r.a, 0) + fasce.reduce((a, x) => a + x.prezzo * x.n, 0);
+  const costoPag = righe.reduce((a, r) => a + r.costo * r.a + r.costoF[0] * r.k[0] + r.costoF[1] * r.k[1], 0);
   const gratVoci = [...voci, ...rist.map(x => ({nome: x.nome, v: x.v * x.k, ogni: x.ogni}))].filter(x => x.ogni > 0).map(x => { const n = Math.floor(totPers / (x.ogni + 1)); return {nome: x.nome, ogni: x.ogni, n, v: x.v, risp: n * x.v}; });
   const rispV = gratVoci.reduce((a, x) => a + x.risp, 0);
   const costoTot = costoPag + costoGrat - rispH - rispV;
-  return {rist, ristPasti, medi, h, tap, mpN, pcN, bev, bevPasti, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, pbProp, manuale, pb, costoBmed, costoBmax, incasso, costoPag, costoTot, rispH, gratVoci, avanzo: incasso - costoPag + rispH + rispV, margTot: incasso - costoTot};
+  return {rist, ristPasti, medi, h, tap, mpN, pcN, bev, bevPasti, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, fasce, incasso, costoPag, costoTot, rispH, gratVoci, avanzo: incasso - costoPag + rispH + rispV, margTot: incasso - costoTot};
 }
 
 // ===== Pannello risultati =====
@@ -319,13 +335,13 @@ function problemi(r) {
   if (over) err(`Siete ${r.totPers} persone ma ci sono ${r.posti} posti: ne mancano ${r.totPers - r.posti}. Scegli un pullman più grande o aggiungi l'auto in più.`, 'bus');
   if (r.ristPasti > r.pasti) err(`Hai segnato ${r.ristPasti} pasti nei ristoranti, ma i pasti fuori sono ${r.pasti}: controlla i ristoranti o il trattamento degli alberghi.`, 'pasti');
   if (r.medi > 0 && !(num(S.viaggio.costoPasto) > 0)) avv('Manca il prezzo medio dei pasti fuori.', 'pasti');
-  if (r.nB && r.pb < r.costoBmax) err(`Il prezzo bambino (${fmt(r.pb)}) è sotto il costo di un bambino (fino a ${fmt(r.costoBmax)}).`, '');
+  r.fasce.filter(x => x.n && x.prezzo < x.costoMax).forEach(x => err(`Il prezzo ${x.F.breve === 'dai 7 anni' ? 'bambino dai 7 anni' : 'bambino sotto i 7 anni'} (${fmt(x.prezzo)}) è sotto il suo costo (fino a ${fmt(x.costoMax)}).`, ''));
   return p;
 }
 let mostraDett = false;
 function disegnaRisultati() {
   const r = calcola(), l = num(S.leva);
-  const tieni = document.activeElement?.id === 'pbIn' ? $('bBox') : null;
+  const fid = document.activeElement?.id?.startsWith('pbIn') ? document.activeElement.id.slice(4) : null, tieni = fid !== null ? $('bBox' + fid) : null;
   const over = !!r.b && r.totPers > r.posti;
   const mpct = r.costoTot ? r.margTot / r.costoTot * 100 : 0;
   const cam = r.righe.filter(x => x.camere > 0);
@@ -335,13 +351,13 @@ function disegnaRisultati() {
     ${problemi(r).map(e => e.b ? `<button type="button" class="${e.liv}" data-vai="${e.b}"><span>${esc(e.t)}</span><span aria-hidden="true">›</span></button>` : `<div class="${e.liv}">${esc(e.t)}</div>`).join('')}
     ${cam.map(x => `<div class="rc cam"><div class="r1"><b>${x.t}</b><span class="p">${fmt(x.prezzo)}</span></div>
       <div class="r2">costo ${fmt(x.costo)} · <span class="${x.marg < 0 ? 'neg' : ''}">margine ${fmt(x.marg)}</span> a persona</div>
-      <div class="r2">${x.camere} ${x.camere === 1 ? 'camera' : 'camere'} · ${x.b ? `${x.a} adulti + ${x.b} ${x.b === 1 ? 'bambino' : 'bambini'}` : `${x.n} ${x.n === 1 ? 'persona' : 'persone'}`}</div></div>`).join('')}
-    ${r.nB ? `<div class="rc cam" id="bBox"><div class="r1"><b>Bambino</b><span class="p">${fmt(r.pb)}</span></div>
-      <div class="r2">costo ${fmt(r.costoBmed)} · <span class="${r.pb - r.costoBmed < 0 ? 'neg' : ''}">margine ${fmt(r.pb - r.costoBmed)}</span> a bambino · ${r.nB} ${r.nB === 1 ? 'bambino' : 'bambini'}</div>
-      <div class="top" style="display:flex;gap:10px;align-items:end;margin-top:10px"><div style="flex:1"><label for="pbIn" style="margin:0 0 4px">Prezzo bambino €</label>
-        <input type="text" class="num" id="pbIn" inputmode="decimal" value="${esc(fmtIn(r.pb))}" style="max-width:160px"></div>
-        <button id="pbProp" type="button" ${r.manuale ? '' : 'hidden'}>Usa il proposto</button></div>
-      <p class="nota" id="pbNota">${r.manuale ? 'Prezzo scritto a mano. ' : ''}Proposto: ${fmt(r.pbProp)} (prezzo adulto −${fmtIn(num(S.bimbo?.sconto))}%)</p></div>` : ''}
+      <div class="r2">${x.camere} ${x.camere === 1 ? 'camera' : 'camere'} · ${x.b ? `${plur(x.a, 'adulto', 'adulti')} + ${plur(x.b, 'bambino', 'bambini')}` : `${x.n} ${x.n === 1 ? 'persona' : 'persone'}`}</div></div>`).join('')}
+    ${r.fasce.filter(x => x.n).map(x => `<div class="rc cam" id="bBox${x.f}"><div class="r1"><b>${x.F.nome}</b><span class="p">${fmt(x.prezzo)}</span></div>
+      <div class="r2">costo ${fmt(x.costoMed)} · <span class="${x.prezzo - x.costoMed < 0 ? 'neg' : ''}">margine ${fmt(x.prezzo - x.costoMed)}</span> a bambino · ${plur(x.n, 'bambino', 'bambini')}</div>
+      <div class="top" style="display:flex;gap:10px;align-items:end;margin-top:10px"><div style="flex:1"><label for="pbIn${x.f}" style="margin:0 0 4px">Prezzo €</label>
+        <input type="text" class="num" id="pbIn${x.f}" inputmode="decimal" value="${esc(fmtIn(x.prezzo))}" style="max-width:160px"></div>
+        <button id="pbProp${x.f}" data-prop="${x.f}" type="button" ${x.manuale ? '' : 'hidden'}>Usa il proposto</button></div>
+      <p class="nota" id="pbNota${x.f}">${x.manuale ? 'Prezzo scritto a mano. ' : ''}Proposto: ${fmt(x.prop)} (prezzo adulto −${fmtIn(x.sc)}%)</p></div>`).join('')}
     <div class="rc leva">
       <div class="top"><div><label for="leva" style="margin:0">Alza o abbassa tutti i prezzi</label><span class="v">${l > 0 ? '+' : ''}${fmtIn(l)}%</span></div>
         <button id="levaZero" type="button" ${l ? '' : 'hidden'}>Torna al consigliato</button></div>
@@ -387,7 +403,7 @@ function disegnaRisultati() {
       <span>Pasti fuori${r.mpN || r.pcN ? ` (${num(S.viaggio.pastiCol)}${r.mpN ? ' − ' + r.mpN + ' mezza pens.' : ''}${r.pcN ? ' − ' + (2 * r.pcN) + ' pens. completa' : ''})` : ''}</span><b>${r.pasti}</b>
     </div></div>` : ''}
     <div class="azioni"><button type="button" id="copia">Copia riepilogo</button><button type="button" id="esporta">Scarica questo viaggio</button><button type="button" id="importa">Carica viaggio da file</button></div>`;
-  if (tieni && $('bBox')) { const nota = $('pbNota').textContent, prop = $('pbProp').hidden; const nuovo = $('bBox'); tieni.querySelector('.r1').replaceWith(nuovo.querySelector('.r1')); tieni.querySelector('.r2').replaceWith(nuovo.querySelector('.r2')); nuovo.replaceWith(tieni); $('pbNota').textContent = nota; $('pbProp').hidden = prop; $('pbIn').focus(); }
+  if (tieni && $('bBox' + fid)) { const nota = $('pbNota' + fid).textContent, prop = $('pbProp' + fid).hidden; const nuovo = $('bBox' + fid); tieni.querySelector('.r1').replaceWith(nuovo.querySelector('.r1')); tieni.querySelector('.r2').replaceWith(nuovo.querySelector('.r2')); nuovo.replaceWith(tieni); $('pbNota' + fid).textContent = nota; $('pbProp' + fid).hidden = prop; $('pbIn' + fid).focus(); }
 }
 
 const ICONE = {
@@ -410,7 +426,7 @@ function testa(id, r, prob) {
       return `${S.tappe.length > 1 ? esc(nomeTappa(x.t, i)) + ': ' : ''}${x.h ? esc(x.h.nome) : 'nessun albergo'} · ${plur(x.n, 'notte', 'notti')}${x.h ? ' · ' + TRATT[x.h.tratt] : ''}${n > 1 ? ` (${n} da confrontare)` : ''}`; }).join(' / ');
   } else if (id === 'pers') {
     tit = 'Persone e camere';
-    sum = `${plur(r.paganti, 'pagante', 'paganti')}${r.nB ? `, di cui ${plur(r.nB, 'bambino', 'bambini')}` : ''} · ${r.grat ? plur(r.grat, 'gratuità', 'gratuità') : 'nessuna gratuità'}`;
+    sum = `${plur(r.paganti, 'pagante', 'paganti')}${r.nB ? `, di cui ${plur(r.nB, 'bambino', 'bambini')}${r.fasce[1].n ? ` (${r.fasce[1].n} sotto i 7)` : ''}` : ''} · ${r.grat ? plur(r.grat, 'gratuità', 'gratuità') : 'nessuna gratuità'}`;
   } else if (id === 'bus') {
     tit = 'Pullman';
     sum = r.b ? `${esc(r.b.nome)} · ${plur(num(r.b.posti), 'posto', 'posti')} · ${fmt(num(r.b.costo))}${S.auto.on ? ' + auto' : ''}` : 'Nessun pullman';
@@ -427,7 +443,7 @@ function testa(id, r, prob) {
   } else if (id === 'marg') {
     tit = 'Margine';
     const m = S.margine, l = num(S.leva);
-    sum = (m.modo === 'pct' ? `${fmtIn(num(m.pct))}% sul costo` : `${fmtIn(num(m.eur))} € in più a persona`) + (l ? ` · prezzi ritoccati ${l > 0 ? '+' : ''}${fmtIn(l)}%` : '') + (r.nB ? ` · bambini −${fmtIn(num(S.bimbo?.sconto))}%` : '');
+    sum = (m.modo === 'pct' ? `${fmtIn(num(m.pct))}% sul costo` : `${fmtIn(num(m.eur))} € in più a persona`) + (l ? ` · prezzi ritoccati ${l > 0 ? '+' : ''}${fmtIn(l)}%` : '') + (r.fasce[0].n ? ` · bambini −${fmtIn(r.fasce[0].sc)}%` : '') + (r.fasce[1].n ? ` · sotto i 7 −${fmtIn(r.fasce[1].sc)}%` : '');
   }
   return `<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONE[id]}</svg></span><span class="tx"><b>${tit}</b><span>${sum}</span><span class="st ${st[0]}">${esc(st[1])}</span></span><span class="freccia" aria-hidden="true">›</span>`;
 }
@@ -467,7 +483,8 @@ function disegnaInput() {
             <div><label>I prezzi sono</label><select data-k="alberghi.${n}.base"><option value="camera" ${h.base === 'camera' ? 'selected' : ''}>a camera, per notte</option><option value="persona" ${h.base === 'persona' ? 'selected' : ''}>a persona, per notte</option></select></div>
           </div>
           <div class="riga g4">${TIPI.map((tp, i) => campo(tp + ' €', `alberghi.${n}.p.${i}`, h.p[i])).join('')}</div>
-          <div class="riga g2">${campo('Sconto bambini dell\'albergo %', `alberghi.${n}.scontoBimbi`, h.scontoBimbi || 0)}${campo('Gratuità: 1 ogni … paganti', `alberghi.${n}.gratOgni`, h.gratOgni || 0)}</div>
+          <div class="riga g2">${campo('Sconto bambini sotto i 7 anni %', `alberghi.${n}.scontoPiccoli`, scontoH(h, 1))}${campo('Sconto bambini dai 7 anni %', `alberghi.${n}.scontoBimbi`, h.scontoBimbi || 0)}</div>
+          <div class="riga g2">${campo('Gratuità: 1 ogni … paganti', `alberghi.${n}.gratOgni`, h.gratOgni || 0)}<div></div></div>
           ${h.tratt === 'col' ? '' : `<div class="riga g2">${campo('Bevande escluse: € a pasto', `alberghi.${n}.bev`, h.bev || 0)}<div></div></div><p class="nota" style="margin:0">Lascia 0 se le bevande sono incluse.</p>`}
         </div>`).join('')}</div>
         <button type="button" data-add="alberghi" data-tappa="${esc(t.id)}">+ Aggiungi albergo${S.tappe.length > 1 ? ' a questa tappa' : ''}</button>
@@ -478,8 +495,12 @@ function disegnaInput() {
     ${blocco('pers', () => `
       <p class="nota" style="margin:10px 0 6px">Quante camere di ogni tipo:</p>
       <div class="riga g4">${TIPI.map((t, i) => campo(t, `camere.${i}`, S.camere[i])).join('')}</div>
-      <p class="nota" style="margin:14px 0 6px">Di cui bambini (sono già contati nelle camere; da 0 a 2 anni non si contano):</p>
-      <div class="riga g4">${[1,2,3].map(i => campo('Bambini in ' + TIPI[i].toLowerCase(), `bambini.${i}`, (S.bambini || [])[i] || 0)).join('')}<div></div></div>
+      <p class="nota" style="margin:14px 0 6px">Di cui bambini, già contati nelle camere (da 0 a 2 anni non si contano):</p>
+      <table class="bimbi"><thead><tr><th></th><th>sotto<br>i 7 anni</th><th>dai<br>7 anni</th></tr></thead><tbody>
+      ${[1,2,3].map(i => `<tr><td>In ${TIPI[i].toLowerCase()}</td>
+        <td><input type="text" class="num" inputmode="numeric" data-k="piccoli.${i}" value="${esc(fmtIn((S.piccoli || [])[i] || 0))}" aria-label="Bambini sotto i 7 anni in ${TIPI[i].toLowerCase()}"></td>
+        <td><input type="text" class="num" inputmode="numeric" data-k="bambini.${i}" value="${esc(fmtIn((S.bambini || [])[i] || 0))}" aria-label="Bambini dai 7 anni in ${TIPI[i].toLowerCase()}"></td></tr>`).join('')}
+      </tbody></table>
       <div class="riga g2" style="margin-top:10px">${campo('Gratuità (persone)', 'grat', S.grat)}<div></div></div>
       <p class="nota">Le gratuità sono persone in più: costano come una persona in doppia e si pagano con l'avanzo, quindi abbassano il margine totale ma non il prezzo dei paganti.</p>`, r, prob)}
 
@@ -536,8 +557,10 @@ function disegnaInput() {
       <div class="seg" role="group" aria-label="Tipo di margine" style="margin-top:10px">
         <button type="button" data-modo="pct" aria-pressed="${S.margine.modo === 'pct'}">% sul costo</button>
         <button type="button" data-modo="eur" aria-pressed="${S.margine.modo === 'eur'}">€ fissi a persona</button></div>
-      <div class="riga g2" style="margin-top:12px">${S.margine.modo === 'pct' ? campo('Margine %', 'margine.pct', S.margine.pct) : campo('Euro in più a persona', 'margine.eur', S.margine.eur)}${campo('Sconto bambino proposto %', 'bimbo.sconto', S.bimbo?.sconto ?? 30)}</div>
-      <p class="nota">Il prezzo del bambino lo propone l'app con questo sconto; nella scheda Prezzi si può scrivere a mano.</p>`, r, prob)}
+      <div class="riga g2" style="margin-top:12px">${S.margine.modo === 'pct' ? campo('Margine %', 'margine.pct', S.margine.pct) : campo('Euro in più a persona', 'margine.eur', S.margine.eur)}<div></div></div>
+      <p class="nota" style="margin:14px 0 6px">Prezzo dei bambini proposto: sconto sul prezzo dell'adulto</p>
+      <div class="riga g2">${campo('Sotto i 7 anni %', 'piccolo.sconto', S.piccolo?.sconto ?? 50)}${campo('Dai 7 anni %', 'bimbo.sconto', S.bimbo?.sconto ?? 30)}</div>
+      <p class="nota">Nella scheda Prezzi si possono anche scrivere a mano.</p>`, r, prob)}
 
     <button type="button" class="blu vedi solo-tel" data-tab="prezzi">Vedi i prezzi →</button>`;
 }
@@ -639,7 +662,7 @@ function mostraAnnulla(nome) {
   document.body.append(d); setTimeout(() => d.remove(), 6000);
 }
 $('ris').addEventListener('input', e => {
-  if (e.target.id === 'pbIn') { const v = e.target.value.trim(); S.bimbo = S.bimbo || {sconto: 30}; S.bimbo.prezzo = v === '' ? null : num(v); disegnaRisultati(); aggiornaTeste(); salva(); return; }
+  if (e.target.id.startsWith('pbIn')) { const F = FASCE[+e.target.id.slice(4)], v = e.target.value.trim(); S[F.prezzo] = S[F.prezzo] || {sconto: F.propDef}; S[F.prezzo].prezzo = v === '' ? null : num(v); disegnaRisultati(); aggiornaTeste(); salva(); return; }
   if (e.target.id !== 'leva') return;
   S.leva = num(e.target.value);
   const fuoco = document.activeElement === e.target;
@@ -651,11 +674,11 @@ $('ris').addEventListener('click', async e => {
   const vai = e.target.closest('[data-vai]'); if (vai) { aperto = null; vaiScheda('dati'); apri(vai.dataset.vai); return; }
   if (id === 'dettBtn') { mostraDett = !mostraDett; disegnaRisultati(); if (mostraDett) $('dettBtn').scrollIntoView({block: 'start', behavior: 'smooth'}); return; }
   if (id === 'levaZero') { S.leva = 0; disegnaRisultati(); aggiornaTeste(); salva(); }
-  if (id === 'pbProp') { S.bimbo.prezzo = null; disegnaRisultati(); salva(); }
+  if (e.target.dataset.prop) { S[FASCE[+e.target.dataset.prop].prezzo].prezzo = null; disegnaRisultati(); salva(); }
   if (id === 'copia') {
     const r = calcola();
     const t = [`${S.nome}: ${S.viaggio.giorni} giorni / ${S.viaggio.notti} notti`, ...r.tap.map((x, i) => `${S.tappe.length > 1 ? nomeTappa(x.t, i) + ': ' : 'Albergo: '}${x.h?.nome || '-'} (${x.n} notti, ${TRATT[x.h?.tratt] || ''})`), `Pullman: ${r.b?.nome || '-'} (${r.totPers}/${r.posti} posti)`,
-      ...r.righe.filter(x => x.n).map(x => `${x.t}: ${fmt(x.prezzo)} a persona (margine ${fmt(x.marg)})`), ...(r.nB ? [`Bambino: ${fmt(r.pb)} (${r.nB} bambini)`] : []), `Margine totale: ${fmt(r.margTot)}`].join('\n');
+      ...r.righe.filter(x => x.n).map(x => `${x.t}: ${fmt(x.prezzo)} a persona (margine ${fmt(x.marg)})`), ...r.fasce.filter(x => x.n).map(x => `${x.F.nome}: ${fmt(x.prezzo)} (${x.n} bambini)`), `Margine totale: ${fmt(r.margTot)}`].join('\n');
     try { await navigator.clipboard.writeText(t); toast('Riepilogo copiato'); } catch { toast('Copia non riuscita'); }
   }
   if (id === 'esporta') {
