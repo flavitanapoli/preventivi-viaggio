@@ -412,7 +412,6 @@ function disegnaRisultati() {
         ${r.vociFisse.map(x => `<span>${esc(x.nome)}: ${fmt(x.v)} ÷ ${r.paganti}</span><b>${eur2.format(x.v / r.paganti)}</b>`).join('')}` : ''}
       </div>
       <div class="tot2"><span>Totale costo a persona</span><b>${eur2.format(r.righe[1].costo)}</b></div>
-      <p class="nota">Spese per il gruppo divise tra ${r.paganti} paganti. Nelle altre camere cambia solo l'albergo.</p>
     </div>
     <div class="rc"><h3>Conti del gruppo</h3><div class="kv">
       <span>Incasso totale</span><b>${fmt(r.incasso)}</b>
