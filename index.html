@@ -221,6 +221,7 @@ const ESEMPIO = () => ({
   piccolo: {sconto: 50, prezzo: null},
   bimbo: {sconto: 30, prezzo: null},
   grat: 0,
+  autisti: 0,
   margine: {modo: 'pct', pct: 10, eur: 0},
   leva: 0
 });
@@ -269,19 +270,20 @@ function pullmanProposto(tot) {
 function calcola(scelta = {}) {
   sistemaTappe();
   const v = S.viaggio, notti = num(v.notti);
-  const cam = S.camere.map(num), grat = num(S.grat);
+  const cam = S.camere.map(num), grat = num(S.grat), aut = Math.max(0, Math.round(num(S.autisti)));
   const pers = cam.map((c, i) => c * OCC[i]);
   const paganti = pers.reduce((a, x) => a + x, 0), totPers = paganti + grat;
   const bAuto = pullmanProposto(totPers), bMan = S.busManuale ? S.pullman.find(x => x.id === S.bus) : null;
   const b = bMan || bAuto;
   const hotelA = [0,0,0,0], hotelF = [[0,0,0,0],[0,0,0,0]], manca = [false,false,false,false];
-  let mpN = 0, pcN = 0, bev = 0, bevPasti = 0, rispH = 0;
+  let mancaAut = false, mpN = 0, pcN = 0, bev = 0, bevPasti = 0, rispH = 0;
   const tap = S.tappe.map(t => {
     const hid = scelta[t.id] ?? t.albergo, n = num(t.notti);
     const h = S.alberghi.find(x => x.id === hid && x.tappa === t.id);
     if (!h) return {t, h: null, n, notteD: 0, gratH: 0, risp: 0};
     const notte = h.p.map((p, i) => h.base === 'camera' ? num(p) / OCC[i] : num(p));
     const sc = [scontoH(h, 0), scontoH(h, 1)];
+    if (aut > 0 && !(num(h.p[0]) > 0)) mancaAut = true;
     notte.forEach((x, i) => { hotelA[i] += x * n; sc.forEach((v, f) => hotelF[f][i] += x * n * (1 - v / 100)); if (pers[i] > 0 && !(num(h.p[i]) > 0)) manca[i] = true; });
     if (h.tratt === 'mp') mpN += n; else if (h.tratt === 'pc') pcN += n;
     const ph = n * (h.tratt === 'mp' ? 1 : h.tratt === 'pc' ? 2 : 0);
@@ -308,9 +310,10 @@ function calcola(scelta = {}) {
     else { fissi += x; vociFisse.push({nome: c.nome, v: x}); }
   }
   const busC = b ? num(b.costo) : 0, autoC = S.auto.on ? num(S.auto.costo) : 0;
-  const costoGrat = grat * (hotelA[1] + pastiTot + pp);
   const condivisi = busC + autoC + fissi;
-  const quota = paganti ? condivisi / paganti : 0;
+  const divisore = paganti + grat, quota = divisore ? condivisi / divisore : 0;
+  const costoGrat = grat * (hotelA[1] + pastiTot + pp + quota);
+  const costoAut = aut * (hotelA[0] + pastiTot);
   const m = S.margine, leva = num(S.leva);
   const maxB = cam.map((c, i) => c * (OCC[i] - 1));
   const inF = FASCE.map(f => (S[f.lista] || [0,0,0,0]).map(x => Math.max(0, Math.round(num(x)))));
@@ -343,8 +346,8 @@ function calcola(scelta = {}) {
   const costoPag = righe.reduce((a, r) => a + r.costo * r.a + r.costoF[0] * r.k[0] + r.costoF[1] * r.k[1], 0);
   const gratVoci = [...voci, ...rist.map(x => ({nome: x.nome, v: x.v * x.k, ogni: x.ogni}))].filter(x => x.ogni > 0).map(x => { const n = Math.floor(totPers / (x.ogni + 1)); return {nome: x.nome, ogni: x.ogni, n, v: x.v, risp: n * x.v}; });
   const rispV = gratVoci.reduce((a, x) => a + x.risp, 0);
-  const costoTot = costoPag + costoGrat - rispH - rispV;
-  return {rist, ristPasti, medi, h, tap, mpN, pcN, bev, bevPasti, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, condivisi, quota, righe, voci, vociFisse, nB, fasce, bAuto, busMan: !!bMan, incasso, costoPag, costoTot, rispH, gratVoci, avanzo: incasso - costoPag + rispH + rispV, margTot: incasso - costoTot};
+  const costoTot = costoPag + costoGrat + costoAut - rispH - rispV;
+  return {rist, ristPasti, medi, h, tap, mpN, pcN, bev, bevPasti, b, notti, paganti, grat, totPers, posti: (b ? num(b.posti) : 0) + (S.auto.on ? num(S.auto.posti ?? 0) : 0), pasti, pastiTot, pp, busC, autoC, fissi, costoGrat, aut, costoAut, mancaAut, divisore, condivisi, quota, righe, voci, vociFisse, nB, fasce, bAuto, busMan: !!bMan, incasso, costoPag, costoTot, rispH, gratVoci, avanzo: incasso - costoPag + rispH + rispV, margTot: incasso - costoTot};
 }
 
 // ===== Pannello risultati =====
@@ -357,7 +360,8 @@ function problemi(r) {
   r.righe.filter(x => x.manca).forEach(x => err(`L'albergo scelto non ha il prezzo della ${x.t.toLowerCase()}.`, 'alb'));
   if (!r.paganti) err('Scrivi quante camere ci sono.', 'pers');
   r.righe.filter(x => x.troppi).forEach(x => err(`Troppi bambini in ${x.t.toLowerCase()}: al massimo ${x.maxB}, serve almeno un adulto per camera.`, 'pers'));
-  if (r.grat && r.paganti && r.grat >= r.paganti / 10) avv(`${r.grat} persone gratis su ${r.paganti} paganti: è giusto? Se intendevi «1 gratis ogni ${r.grat}», scrivilo nel riquadro Albergo e qui metti 0.`, 'pers');
+  if (r.grat && r.paganti && r.grat >= r.paganti / 10) avv(`${r.grat} non paganti su ${r.paganti} paganti: è giusto? Se intendevi «1 gratis ogni ${r.grat}», scrivilo nel riquadro Albergo e qui metti 0.`, 'pers');
+  if (r.mancaAut) err("Per l'autista manca il prezzo della singola nell'albergo.", 'alb');
   if (!r.b) err('Aggiungi almeno un pullman.', 'bus');
   else if (!(num(r.b.costo) > 0)) avv('Il pullman scelto non ha il costo.', 'bus');
   if (r.busMan && r.bAuto && r.bAuto !== r.b && r.bAuto.posti * 1 + (S.auto.on ? num(S.auto.posti ?? 0) : 0) >= r.totPers && num(r.bAuto.costo) > 0 && num(r.bAuto.costo) < num(r.b.costo)) avv(`Basterebbe «${r.bAuto.nome}» (${num(r.bAuto.posti)} posti), che costa ${fmt(num(r.b.costo) - num(r.bAuto.costo))} in meno.`, 'bus');
@@ -408,10 +412,10 @@ function disegnaRisultati() {
         ${r.medi ? `<span>${r.rist.length ? 'Altri pasti' : 'Pasti fuori'} a prezzo medio: ${r.medi} × ${eur2.format(num(S.viaggio.costoPasto))}</span><b>${eur2.format(r.medi * num(S.viaggio.costoPasto))}</b>` : ''}
         ${r.bev ? `<span>Bevande ai pasti in albergo (${r.bevPasti})</span><b>${eur2.format(r.bev)}</b>` : ''}
         ${r.voci.map(x => `<span>${esc(x.nome)}${x.nota ? ': ' + esc(x.nota) : ''}</span><b>${eur2.format(x.v)}</b>`).join('')}
-        ${r.paganti ? `
-        ${r.busC ? `<span>Pullman: ${fmt(r.busC)} ÷ ${r.paganti}</span><b>${eur2.format(r.busC / r.paganti)}</b>` : ''}
-        ${r.autoC ? `<span>Auto in più: ${fmt(r.autoC)} ÷ ${r.paganti}</span><b>${eur2.format(r.autoC / r.paganti)}</b>` : ''}
-        ${r.vociFisse.map(x => `<span>${esc(x.nome)}: ${fmt(x.v)} ÷ ${r.paganti}</span><b>${eur2.format(x.v / r.paganti)}</b>`).join('')}` : ''}
+        ${r.divisore ? `
+        ${r.busC ? `<span>Pullman: ${fmt(r.busC)} ÷ ${r.divisore}</span><b>${eur2.format(r.busC / r.divisore)}</b>` : ''}
+        ${r.autoC ? `<span>Auto in più: ${fmt(r.autoC)} ÷ ${r.divisore}</span><b>${eur2.format(r.autoC / r.divisore)}</b>` : ''}
+        ${r.vociFisse.map(x => `<span>${esc(x.nome)}: ${fmt(x.v)} ÷ ${r.divisore}</span><b>${eur2.format(x.v / r.divisore)}</b>`).join('')}` : ''}
       </div>
       <div class="tot2"><span>Totale costo a persona</span><b>${eur2.format(r.righe[camDett].costo)}</b></div>
     </div>
@@ -420,8 +424,9 @@ function disegnaRisultati() {
       <span>Costi dei paganti</span><b>${fmt(r.costoPag)}</b>
       ${r.tap.filter(x => x.gratH).map(x => `<span>Gratuità ${esc(x.h.nome)} (1 ogni ${x.ogni}): ${x.gratH} × ${fmt(x.notteD * x.n)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
       ${r.gratVoci.map(x => `<span>Gratuità ${esc(x.nome)} (1 ogni ${x.ogni}): ${x.n} × ${fmt(x.v)}</span><b>+ ${fmt(x.risp)}</b>`).join('')}
-      ${r.grat || r.rispH || r.gratVoci.length ? `<span>Avanzo prima delle gratuità</span><b>${fmt(r.avanzo)}</b>
-      ${r.grat ? `<span>Persone gratis: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}` : ''}
+      ${r.grat || r.aut ? `<span>Avanzo</span><b>${fmt(r.avanzo)}</b>
+      ${r.grat ? `<span>Non paganti: ${r.grat} × ${fmt(r.costoGrat / r.grat)} (in doppia)</span><b>− ${fmt(r.costoGrat)}</b>` : ''}
+      ${r.aut ? `<span>${r.aut === 1 ? 'Autista' : 'Autisti: ' + r.aut + ' ×'} ${fmt(r.costoAut / r.aut)} (singola e pasti)</span><b>− ${fmt(r.costoAut)}</b>` : ''}` : ''}
       <span>Margine che resta</span><b>${fmt(r.margTot)}</b>
       <span>Persone sul pullman</span><b>${r.totPers} / ${r.posti}</b>
       <span>Pasti fuori</span><b>${r.pasti}</b>
@@ -453,7 +458,7 @@ function testa(id, r, prob) {
       return `${S.tappe.length > 1 ? esc(nomeTappa(x.t, i)) + ': ' : ''}${x.h ? esc(x.h.nome) : 'nessun albergo'} · ${plur(x.n, 'notte', 'notti')}${x.h ? ' · ' + TRATT[x.h.tratt] : ''}${n > 1 ? ` (${n} da confrontare)` : ''}`; }).join(' / ');
   } else if (id === 'pers') {
     tit = 'Persone e camere';
-    sum = `${plur(r.paganti, 'pagante', 'paganti')}${r.nB ? `, di cui ${plur(r.nB, 'bambino', 'bambini')}${r.fasce[1].n ? ` (${r.fasce[1].n} sotto i 7)` : ''}` : ''} · ${r.grat ? plur(r.grat, 'persona gratis', 'persone gratis') : 'nessuna persona gratis'}`;
+    sum = `${plur(r.paganti, 'pagante', 'paganti')}${r.nB ? `, di cui ${plur(r.nB, 'bambino', 'bambini')}${r.fasce[1].n ? ` (${r.fasce[1].n} sotto i 7)` : ''}` : ''} · ${r.grat ? plur(r.grat, 'non pagante', 'non paganti') : 'nessun non pagante'}${r.aut ? ' · ' + plur(r.aut, 'autista', 'autisti') : ''}`;
   } else if (id === 'bus') {
     tit = 'Pullman';
     sum = r.b ? `${esc(r.b.nome)} · ${plur(num(r.b.posti), 'posto', 'posti')} · ${fmt(num(r.b.costo))}${S.auto.on ? ' + auto' : ''}${S.pullman.length > 1 ? (r.busMan ? ' · scelto a mano' : ' · proposto dall\'app') : ''}` : 'Nessun pullman';
@@ -528,8 +533,7 @@ function disegnaInput() {
         <td><input type="text" class="num" inputmode="numeric" data-k="piccoli.${i}" value="${esc(fmtIn((S.piccoli || [])[i] || 0))}" aria-label="Bambini sotto i 7 anni in ${TIPI[i].toLowerCase()}"></td>
         <td><input type="text" class="num" inputmode="numeric" data-k="bambini.${i}" value="${esc(fmtIn((S.bambini || [])[i] || 0))}" aria-label="Bambini dai 7 anni in ${TIPI[i].toLowerCase()}"></td></tr>`).join('')}
       </tbody></table>
-      <div class="riga g2" style="margin-top:10px">${campo('Persone gratis (numero)', 'grat', S.grat)}<div></div></div>
-      <p class="nota">Scrivi <b>quante persone</b> non pagano (es. 2). Sono in più rispetto alle camere: costano come una persona in doppia e si pagano con l'avanzo. La regola «1 gratis ogni 20» dell'albergo va invece nel riquadro Albergo (e per musei e ristoranti nella loro riga).</p>`, r, prob)}
+      <div class="riga g2" style="margin-top:10px">${campo('Non paganti', 'grat', S.grat)}${campo('Autisti', 'autisti', S.autisti || 0)}</div>`, r, prob)}
 
     ${blocco('bus', () => `
       <div class="lista" style="margin-top:10px">${S.pullman.length ? '' : '<p class="nota">Nessun pullman: aggiungine uno.</p>'}${S.pullman.map((b, n) => `
@@ -762,7 +766,8 @@ function excelViaggio() {
     ['Incasso totale', e(r.incasso)], ['Costi dei paganti', e(r.costoPag)],
     ...r.tap.filter(x => x.gratH).map(x => [`Gratuità ${x.h.nome} (1 ogni ${x.ogni}): ${x.gratH} posti`, e(x.risp)]),
     ...r.gratVoci.map(x => [`Gratuità ${x.nome} (1 ogni ${x.ogni}): ${x.n}`, e(x.risp)]),
-    ...(r.grat ? [[`Persone gratis: ${r.grat}`, e(-r.costoGrat)]] : []),
+    ...(r.grat ? [[`Non paganti: ${r.grat} (in doppia)`, e(-r.costoGrat)]] : []),
+    ...(r.aut ? [[`Autisti: ${r.aut} (singola e pasti)`, e(-r.costoAut)]] : []),
     [b('Margine totale'), be(r.margTot)]];
   const dett = [...tit, [b('Costo a persona, in doppia'), b('Euro')],
     ...r.tap.filter(x => x.h).map(x => [`${S.tappe.length > 1 ? nomeTappa(x.t, S.tappe.indexOf(x.t)) + ', ' : 'Albergo, '}${x.h.nome}: ${fmtIn(Math.round(x.notteD * 100) / 100)} € × ${x.n} notti`, e(x.notteD * x.n)]),
@@ -770,7 +775,7 @@ function excelViaggio() {
     ...(r.medi ? [[`Pasti a prezzo medio: ${r.medi} × ${fmtIn(num(S.viaggio.costoPasto))} €`, e(r.medi * num(S.viaggio.costoPasto))]] : []),
     ...(r.bev ? [[`Bevande ai pasti in albergo (${r.bevPasti})`, e(r.bev)]] : []),
     ...r.voci.map(x => [x.nome + (x.nota ? ': ' + x.nota : ''), e(x.v)]),
-    ...(r.paganti ? [...(r.busC ? [[`Pullman: ${fmtIn(r.busC)} € ÷ ${r.paganti} paganti`, e(r.busC / r.paganti)]] : []), ...(r.autoC ? [[`Auto in più: ${fmtIn(r.autoC)} € ÷ ${r.paganti}`, e(r.autoC / r.paganti)]] : []), ...r.vociFisse.map(x => [`${x.nome}: ${fmtIn(x.v)} € ÷ ${r.paganti}`, e(x.v / r.paganti)])] : []),
+    ...(r.divisore ? [...(r.busC ? [[`Pullman: ${fmtIn(r.busC)} € ÷ ${r.divisore}`, e(r.busC / r.divisore)]] : []), ...(r.autoC ? [[`Auto in più: ${fmtIn(r.autoC)} € ÷ ${r.divisore}`, e(r.autoC / r.divisore)]] : []), ...r.vociFisse.map(x => [`${x.nome}: ${fmtIn(x.v)} € ÷ ${r.divisore}`, e(x.v / r.divisore)])] : []),
     [b('Totale costo a persona'), be(r.righe[1].costo)]];
   const alb = [...tit, [b('Tappa'), b('Notti'), b('Albergo'), b('Usato'), b('Trattamento'), b('Prezzi'), b('Singola'), b('Doppia'), b('Tripla'), b('Quadrupla'), b('Sconto sotto 7 anni %'), b('Sconto dai 7 anni %'), b('1 gratis ogni'), b('Bevande € a pasto')],
     ...S.tappe.flatMap((tp, ti) => S.alberghi.filter(h => h.tappa === tp.id).map(h => [nomeTappa(tp, ti) || '—', num(tp.notti), h.nome, h.id === tp.albergo ? 'sì' : '', TRATT[h.tratt], h.base === 'camera' ? 'a camera' : 'a persona', ...h.p.map(e), scontoH(h, 1), scontoH(h, 0), num(h.gratOgni) || '', num(h.bev) || '']))];
@@ -780,7 +785,7 @@ function excelViaggio() {
     [b('Ristorante'), b('Pasti'), b('€ a persona'), b('Incluso'), b('1 gratis ogni')], ...(S.ristoranti || []).map(x => [x.nome, num(x.pasti), e(x.v), x.on === false ? 'no' : 'sì', num(x.ogni) || '']), [],
     [b('Altro costo'), b('Tipo'), b('Importo'), b('Incluso'), b('1 gratis ogni')], ...S.costi.map(x => [x.nome, {pp: 'a persona', ppn: 'a persona a notte', fisso: 'per il gruppo'}[x.tipo], e(x.v), x.on === false ? 'no' : 'sì', num(x.ogni) || ''])];
   const pers = [...tit, [b('Camera'), b('Camere'), b('Persone'), b('Bambini sotto 7'), b('Bambini dai 7')], ...TIPI.map((tp, i) => [tp, num(S.camere[i]), num(S.camere[i]) * OCC[i], num((S.piccoli || [])[i]), num((S.bambini || [])[i])]),
-    [b('Totale paganti'), '', r.paganti], ['Persone gratis', '', r.grat], [b('Totale persone'), '', r.totPers]];
+    [b('Totale paganti'), '', r.paganti], ['Non paganti', '', r.grat], [b('Totale persone'), '', r.totPers], ['Autisti (fuori dai posti)', '', r.aut]];
   return creaXlsx([
     {nome: 'Prezzi', righe: prezzi, larg: [42, 10, 10, 16, 14, 18, 16]},
     {nome: 'Costo a persona', righe: dett, larg: [60, 14]},
