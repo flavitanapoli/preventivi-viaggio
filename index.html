@@ -445,7 +445,7 @@ let aperto = null;
 const plur = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 function testa(id, r, prob) {
   const v = S.viaggio, mio = prob.find(p => p.b === id);
-  let tit = '', sum = '', st = mio ? [mio.liv === 'avv' ? 'av' : 'no', '! ' + mio.t] : ['ok', '✓ completo'];
+  let tit = '', sum = '', st = mio ? [mio.liv === 'avv' ? 'av' : 'no', '! ' + mio.t] : ['ok', '✓ compilato'];
   if (id === 'alb') {
     tit = S.tappe.length > 1 ? 'Tappe e alberghi' : 'Albergo';
     sum = `${plur(num(v.giorni), 'giorno', 'giorni')} · ` + r.tap.map((x, i) => { const n = S.alberghi.filter(h => h.tappa === x.t.id).length;
