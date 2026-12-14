@@ -151,6 +151,7 @@ input.pb{width:76px;min-height:38px;padding:4px 6px;font:700 18px "Inter Tight",
 input.pb.man{border-style:solid;background:#fff4d6}
 button.lnk{border:0;padding:0;min-height:0;color:#1d4e7a;text-decoration:underline;font:inherit;font-weight:600}
 .uno{font-weight:500}
+.att{color:#b8170e;font-size:14px;margin:6px 0 0}
 /* pin */
 #pin{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px;z-index:5}
 #pin form{max-width:360px;width:100%;display:grid;gap:12px}
@@ -362,7 +363,7 @@ function problemi(r) {
   if (over) err(`Siete ${r.totPers} persone ma ci sono ${r.posti} posti: ne mancano ${r.totPers - r.posti}. Scegli un pullman più grande o aggiungi l'auto in più.`, 'bus');
   if (r.ristPasti > r.pasti) err(`Hai segnato ${r.ristPasti} pasti nei ristoranti, ma i pasti fuori sono ${r.pasti}: controlla i ristoranti o il trattamento degli alberghi.`, 'pasti');
   if (r.medi > 0 && !(num(S.viaggio.costoPasto) > 0)) avv('Manca il prezzo medio dei pasti fuori.', 'pasti');
-  r.fasce.filter(x => x.n && x.prezzo < x.costoMax).forEach(x => err(`Il prezzo ${x.F.breve === 'dai 7 anni' ? 'bambino dai 7 anni' : 'bambino sotto i 7 anni'} (${fmt(x.prezzo)}) è sotto il suo costo (fino a ${fmt(x.costoMax)}).`, ''));
+  r.fasce.filter(x => x.n && x.prezzo < x.costoMax).forEach(x => p.push({t: `il prezzo ${x.F.nome.toLowerCase()} (${fmt(x.prezzo)}) è sotto il suo costo (${fmt(x.costoMax)}): la differenza la copre il margine.`, b: '', liv: 'nota'}));
   return p;
 }
 let sotto = 'prezzi', mostraProb = false;
@@ -371,7 +372,7 @@ function disegnaRisultati() {
   const ae = document.activeElement, fid = ae?.id?.startsWith('pbIn') ? ae.id : null, grezzo = fid ? ae.value : '', sel = fid ? [ae.selectionStart, ae.selectionEnd] : null;
   const mpct = r.costoTot ? r.margTot / r.costoTot * 100 : 0;
   const cam = r.righe.filter(x => x.camere > 0);
-  const prob = problemi(r), nErr = prob.filter(p => p.liv === 'err').length;
+  const tutti = problemi(r), note = tutti.filter(p => p.liv === 'nota'), prob = tutti.filter(p => p.liv !== 'nota'), nErr = prob.filter(p => p.liv === 'err').length;
   const tab = sotto === 'prezzi' ? `
     <div class="rc leva">
       <div class="top"><label for="leva" style="margin:0;font-weight:600;color:var(--ink);font-size:16px">Alza o abbassa i prezzi</label>
@@ -387,7 +388,8 @@ function disegnaRisultati() {
       ${cam.length ? '' : '<tr><td colspan="5">Scrivi le camere nella scheda Dati.</td></tr>'}
       <tr class="tot"><td colspan="3">Incasso ${fmt(r.incasso)}</td><td colspan="2" class="${r.margTot < 0 ? 'neg' : ''}">Margine ${fmt(r.margTot)}</td></tr>
     </tbody></table>
-    <p class="nota">Euro a persona. ${r.nB ? `I prezzi bambino si possono scrivere a mano${r.fasce.some(x => x.n && x.manuale) ? ` (<button type="button" class="lnk" id="pbProp">rimetti i proposti</button>)` : ''}. ` : ''}Margine ${mpct.toFixed(1).replace('.', ',')}% sul costo${r.grat || r.rispH || r.gratVoci.length ? ', gratuità comprese' : ''}.</p></div>
+    <p class="nota">Euro a persona. ${r.nB ? `I prezzi bambino si possono scrivere a mano${r.fasce.some(x => x.n && x.manuale) ? ` (<button type="button" class="lnk" id="pbProp">rimetti i proposti</button>)` : ''}. ` : ''}Margine ${mpct.toFixed(1).replace('.', ',')}% sul costo${r.grat || r.rispH || r.gratVoci.length ? ', gratuità comprese' : ''}.</p>
+    ${note.map(n => `<p class="att"><b>Attenzione:</b> ${esc(n.t)}</p>`).join('')}</div>
     <button type="button" id="excel">⬇ Scarica Excel</button>`
   : sotto === 'alberghi' ? (r.tap.map((x, ti) => { const cand = S.alberghi.filter(a => a.tappa === x.t.id); if (cand.length < 2) return '';
       return `<div class="rc conf-alb"><h3>${S.tappe.length > 1 ? esc(nomeTappa(x.t, ti)) : 'Confronto alberghi'}</h3>
