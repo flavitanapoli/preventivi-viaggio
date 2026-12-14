@@ -152,6 +152,7 @@ input.pb.man{border-style:solid;background:#fff4d6}
 button.lnk{border:0;padding:0;min-height:0;color:#1d4e7a;text-decoration:underline;font:inherit;font-weight:600}
 .uno{font-weight:500}
 .att{color:#b8170e;font-size:14px;margin:6px 0 0}
+.seg4{grid-template-columns:repeat(4,1fr);margin-top:10px}.seg4 button{font-size:14px;padding:6px 2px;min-height:38px}
 /* pin */
 #pin{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px;z-index:5}
 #pin form{max-width:360px;width:100%;display:grid;gap:12px}
@@ -288,7 +289,7 @@ function calcola(scelta = {}) {
     const ogni = Math.max(0, Math.floor(num(h.gratOgni)));
     const gratH = ogni ? Math.floor(totPers / (ogni + 1)) : 0, risp = gratH * notte[1] * n;
     rispH += risp;
-    return {t, h, n, notteD: notte[1], ogni, gratH, risp};
+    return {t, h, n, notte, notteD: notte[1], ogni, gratH, risp};
   });
   const hs = tap.filter(x => x.h);
   const h = hs[0]?.h || null;
@@ -366,7 +367,7 @@ function problemi(r) {
   r.fasce.filter(x => x.n && x.prezzo < x.costoMax).forEach(x => p.push({t: `il prezzo ${x.F.nome.toLowerCase()} (${fmt(x.prezzo)}) è sotto il suo costo (${fmt(x.costoMax)}).`, b: '', liv: 'nota'}));
   return p;
 }
-let sotto = 'prezzi', mostraProb = false;
+let sotto = 'prezzi', mostraProb = false, camDett = 1;
 function disegnaRisultati() {
   const r = calcola(), l = num(S.leva);
   const ae = document.activeElement, fid = ae?.id?.startsWith('pbIn') ? ae.id : null, grezzo = fid ? ae.value : '', sel = fid ? [ae.selectionStart, ae.selectionEnd] : null;
@@ -399,9 +400,10 @@ function disegnaRisultati() {
         <td>${fmt(c.righe[1].costo)}</td><td>${fmt(c.righe[1].prezzo)}</td><td class="${c.margTot < 0 ? 'neg' : ''}"><b>${fmt(c.margTot)}</b></td></tr>`; }).join('')}
       </tbody></table><p class="nota">Tocca una riga per usare quell'albergo.</p></div>`; }).join('') || '<div class="rc"><p class="nota" style="margin:0">Per confrontare, metti almeno due alberghi nella stessa tappa (scheda Dati → Albergo).</p></div>')
   : `<div class="rc dett">
-      <h3>Costo a persona, in doppia</h3>
-      <div class="kv">
-        ${r.tap.filter(x => x.h).map(x => `<span>${S.tappe.length > 1 ? esc(nomeTappa(x.t, S.tappe.indexOf(x.t))) + ', ' : 'Albergo, '}${esc(x.h.nome)}: ${eur2.format(x.notteD)} × ${x.n} ${x.n === 1 ? 'notte' : 'notti'}</span><b>${eur2.format(x.notteD * x.n)}</b>`).join('')}
+      <h3>Costo a persona</h3>
+      <div class="seg3 seg4" role="group" aria-label="Camera">${TIPI.map((tp, i) => `<button type="button" data-cd="${i}" aria-pressed="${camDett === i}">${tp}</button>`).join('')}</div>
+      <div class="kv" style="margin-top:12px">
+        ${r.tap.filter(x => x.h).map(x => `<span>${S.tappe.length > 1 ? esc(nomeTappa(x.t, S.tappe.indexOf(x.t))) + ', ' : 'Albergo, '}${esc(x.h.nome)}: ${eur2.format(x.notte[camDett])} × ${x.n} ${x.n === 1 ? 'notte' : 'notti'}</span><b>${eur2.format(x.notte[camDett] * x.n)}</b>`).join('')}
         ${r.rist.filter(x => x.k).map(x => `<span>${esc(x.nome)}: ${x.k} × ${eur2.format(x.v)}</span><b>${eur2.format(x.v * x.k)}</b>`).join('')}
         ${r.medi ? `<span>${r.rist.length ? 'Altri pasti' : 'Pasti fuori'} a prezzo medio: ${r.medi} × ${eur2.format(num(S.viaggio.costoPasto))}</span><b>${eur2.format(r.medi * num(S.viaggio.costoPasto))}</b>` : ''}
         ${r.bev ? `<span>Bevande ai pasti in albergo (${r.bevPasti})</span><b>${eur2.format(r.bev)}</b>` : ''}
@@ -411,7 +413,7 @@ function disegnaRisultati() {
         ${r.autoC ? `<span>Auto in più: ${fmt(r.autoC)} ÷ ${r.paganti}</span><b>${eur2.format(r.autoC / r.paganti)}</b>` : ''}
         ${r.vociFisse.map(x => `<span>${esc(x.nome)}: ${fmt(x.v)} ÷ ${r.paganti}</span><b>${eur2.format(x.v / r.paganti)}</b>`).join('')}` : ''}
       </div>
-      <div class="tot2"><span>Totale costo a persona</span><b>${eur2.format(r.righe[1].costo)}</b></div>
+      <div class="tot2"><span>Totale costo a persona</span><b>${eur2.format(r.righe[camDett].costo)}</b></div>
     </div>
     <div class="rc"><h3>Conti del gruppo</h3><div class="kv">
       <span>Incasso totale</span><b>${fmt(r.incasso)}</b>
@@ -701,6 +703,7 @@ document.addEventListener('click', async e => {
   if (!e.target.closest('#ris')) return;
   const ra = e.target.closest('tr[data-alb]'); if (ra) { const t = S.tappe.find(x => x.id === ra.dataset.tappa); if (t) t.albergo = ra.dataset.alb; tutto(); salva(); return; }
   const vai = e.target.closest('[data-vai]'); if (vai) { aperto = null; vaiScheda('dati'); apri(vai.dataset.vai); return; }
+  const cd = e.target.closest('[data-cd]'); if (cd) { camDett = +cd.dataset.cd; disegnaRisultati(); return; }
   const so = e.target.closest('[data-sotto]'); if (so) { sotto = so.dataset.sotto; disegnaRisultati(); return; }
   if (e.target.closest('#probBtn')) { mostraProb = !mostraProb; disegnaRisultati(); return; }
   if (id === 'levaZero') { S.leva = 0; disegnaRisultati(); aggiornaTeste(); salva(); }
