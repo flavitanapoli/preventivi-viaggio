@@ -480,7 +480,7 @@ function aggiornaTeste() {
 const blocco = (id, corpo, r, prob) => `<section class="card blk ${aperto === id ? 'aperto' : ''}" data-b="${id}">
   <button type="button" class="bt" data-apri="${id}" aria-expanded="${aperto === id}">${testa(id, r, prob)}</button>
   ${aperto === id ? `<div class="corpo">${corpo()}
-    <div class="avanti">${BLOCCHI.indexOf(id) < BLOCCHI.length - 1 ? `<button type="button" class="blu" data-avanti="${id}">Avanti →</button>` : `<button type="button" class="blu solo-tel" data-tab="prezzi">Vedi i prezzi →</button>`}</div></div>` : ''}
+    ${BLOCCHI.indexOf(id) < BLOCCHI.length - 1 ? `<div class="avanti"><button type="button" class="blu" data-avanti="${id}">Avanti →</button></div>` : ''}</div>` : ''}
 </section>`;
 
 // ===== Pannello dati =====
