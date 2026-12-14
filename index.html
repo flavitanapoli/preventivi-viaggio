@@ -184,7 +184,6 @@ button.lnk{border:0;padding:0;min-height:0;color:#1d4e7a;text-decoration:underli
   <div class="col" id="input"></div>
   <aside id="ris" aria-live="polite"></aside>
 </main>
-<input type="file" id="fileIn" accept=".json,application/json" hidden>
 
 <script>
 {
@@ -597,7 +596,7 @@ function disegnaViaggi() {
   $('viaggi').innerHTML = `${D.viaggi.length > 1 ? `<div><label for="vSel">Apri un altro viaggio</label><select id="vSel">${D.viaggi.map(v => `<option value="${esc(v.id)}" ${v.id === S.id ? 'selected' : ''}>${esc(v.nome)}</option>`).join('')}</select></div>` : ''}
     ${rinomina ? `<div><label for="vNome">Nome del viaggio</label><input type="text" id="vNome" value="${esc(S.nome)}"></div><button type="button" class="pri" data-v="fatto">Fatto</button>` : `<button type="button" data-v="rinomina">Rinomina</button>`}
     <button type="button" data-v="nuovo">+ Nuovo</button><button type="button" data-v="duplica">Duplica</button><button type="button" class="x" data-v="elimina">Elimina</button>
-    <div class="azioni" style="flex-basis:100%"><button type="button" id="copia">Copia riepilogo prezzi</button><button type="button" id="esporta">Scarica questo viaggio</button><button type="button" id="importa">Carica viaggio da file</button></div>
+    <div class="azioni" style="flex-basis:100%"><button type="button" id="copia">Copia riepilogo prezzi</button></div>
     ${daEliminare ? `<div class="conf">Eliminare «${esc(S.nome)}» per tutti? <button type="button" data-v="si">Sì, elimina</button><button type="button" class="x" data-v="no">No</button></div>` : ''}`;
 }
 $('apriViaggi').addEventListener('click', () => { apriV = !apriV; daEliminare = false; rinomina = false; disegnaViaggi(); });
@@ -697,7 +696,7 @@ $('ris').addEventListener('input', e => {
 });
 document.addEventListener('click', async e => {
   const id = e.target.id;
-  if (!e.target.closest('#ris') && !['copia', 'esporta', 'importa'].includes(id)) return;
+  if (!e.target.closest('#ris') && !id === 'copia') return;
   const ra = e.target.closest('tr[data-alb]'); if (ra) { const t = S.tappe.find(x => x.id === ra.dataset.tappa); if (t) t.albergo = ra.dataset.alb; tutto(); salva(); return; }
   const vai = e.target.closest('[data-vai]'); if (vai) { aperto = null; vaiScheda('dati'); apri(vai.dataset.vai); return; }
   const so = e.target.closest('[data-sotto]'); if (so) { sotto = so.dataset.sotto; disegnaRisultati(); return; }
@@ -710,18 +709,6 @@ document.addEventListener('click', async e => {
       ...r.righe.filter(x => x.n).map(x => `${x.t}: ${fmt(x.prezzo)} a persona (margine ${fmt(x.marg)})`), ...r.fasce.filter(x => x.n).map(x => `${x.F.nome}: ${fmt(x.prezzo)} (${x.n} bambini)`), `Margine totale: ${fmt(r.margTot)}`].join('\n');
     try { await navigator.clipboard.writeText(t); toast('Riepilogo copiato'); } catch { toast('Copia non riuscita'); }
   }
-  if (id === 'esporta') {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type: 'application/json'}));
-    a.download = (S.nome || 'viaggio').replace(/[^\w\- ]+/g, '').trim().replace(/ +/g, '-') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-  if (id === 'importa') $('fileIn').click();
-});
-$('fileIn').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.alberghi) || !Array.isArray(d.pullman)) throw 0; const v = nuovoDa(d); v.id = nid(); D.viaggi.push(v); S = v; D.attivo = v.id; tutto(); salva(); toast('Viaggio aggiunto: ' + v.nome); }
-  catch { toast('File non valido'); }
-  e.target.value = '';
 });
 
 // ===== Salvataggio =====
