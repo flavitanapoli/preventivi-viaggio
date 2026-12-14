@@ -363,7 +363,7 @@ function problemi(r) {
   if (over) err(`Siete ${r.totPers} persone ma ci sono ${r.posti} posti: ne mancano ${r.totPers - r.posti}. Scegli un pullman più grande o aggiungi l'auto in più.`, 'bus');
   if (r.ristPasti > r.pasti) err(`Hai segnato ${r.ristPasti} pasti nei ristoranti, ma i pasti fuori sono ${r.pasti}: controlla i ristoranti o il trattamento degli alberghi.`, 'pasti');
   if (r.medi > 0 && !(num(S.viaggio.costoPasto) > 0)) avv('Manca il prezzo medio dei pasti fuori.', 'pasti');
-  r.fasce.filter(x => x.n && x.prezzo < x.costoMax).forEach(x => p.push({t: `il prezzo ${x.F.nome.toLowerCase()} (${fmt(x.prezzo)}) è sotto il suo costo (${fmt(x.costoMax)}): la differenza la copre il margine.`, b: '', liv: 'nota'}));
+  r.fasce.filter(x => x.n && x.prezzo < x.costoMax).forEach(x => p.push({t: `il prezzo ${x.F.nome.toLowerCase()} (${fmt(x.prezzo)}) è sotto il suo costo (${fmt(x.costoMax)}).`, b: '', liv: 'nota'}));
   return p;
 }
 let sotto = 'prezzi', mostraProb = false;
