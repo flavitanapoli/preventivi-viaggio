@@ -223,6 +223,7 @@ const ESEMPIO = () => ({
   leva: 0
 });
 
+let parrocchia = '';
 let D = {viaggi: [ESEMPIO()], attivo: 'v1'}, S = D.viaggi[0], versione = 0, pin = '', utente = '';
 const nuovoDa = d => {
   const v = Object.assign(ESEMPIO(), d);
@@ -386,7 +387,8 @@ function disegnaRisultati() {
       ${cam.length ? '' : '<tr><td colspan="5">Scrivi le camere nella scheda Dati.</td></tr>'}
       <tr class="tot"><td colspan="3">Incasso ${fmt(r.incasso)}</td><td colspan="2" class="${r.margTot < 0 ? 'neg' : ''}">Margine ${fmt(r.margTot)}</td></tr>
     </tbody></table>
-    <p class="nota">Euro a persona. ${r.nB ? `I prezzi bambino si possono scrivere a mano${r.fasce.some(x => x.n && x.manuale) ? ` (<button type="button" class="lnk" id="pbProp">rimetti i proposti</button>)` : ''}. ` : ''}Margine ${mpct.toFixed(1).replace('.', ',')}% sul costo${r.grat || r.rispH || r.gratVoci.length ? ', gratuità comprese' : ''}.</p></div>`
+    <p class="nota">Euro a persona. ${r.nB ? `I prezzi bambino si possono scrivere a mano${r.fasce.some(x => x.n && x.manuale) ? ` (<button type="button" class="lnk" id="pbProp">rimetti i proposti</button>)` : ''}. ` : ''}Margine ${mpct.toFixed(1).replace('.', ',')}% sul costo${r.grat || r.rispH || r.gratVoci.length ? ', gratuità comprese' : ''}.</p></div>
+    <button type="button" id="excel">⬇ Scarica Excel</button>`
   : sotto === 'alberghi' ? (r.tap.map((x, ti) => { const cand = S.alberghi.filter(a => a.tappa === x.t.id); if (cand.length < 2) return '';
       return `<div class="rc conf-alb"><h3>${S.tappe.length > 1 ? esc(nomeTappa(x.t, ti)) : 'Confronto alberghi'}</h3>
       <table><thead><tr><th>Albergo</th><th>Costo<br>in doppia</th><th>Prezzo<br>doppia</th><th>Margine<br>totale</th></tr></thead><tbody>
@@ -596,7 +598,6 @@ function disegnaViaggi() {
   $('viaggi').innerHTML = `${D.viaggi.length > 1 ? `<div><label for="vSel">Apri un altro viaggio</label><select id="vSel">${D.viaggi.map(v => `<option value="${esc(v.id)}" ${v.id === S.id ? 'selected' : ''}>${esc(v.nome)}</option>`).join('')}</select></div>` : ''}
     ${rinomina ? `<div><label for="vNome">Nome del viaggio</label><input type="text" id="vNome" value="${esc(S.nome)}"></div><button type="button" class="pri" data-v="fatto">Fatto</button>` : `<button type="button" data-v="rinomina">Rinomina</button>`}
     <button type="button" data-v="nuovo">+ Nuovo</button><button type="button" data-v="duplica">Duplica</button><button type="button" class="x" data-v="elimina">Elimina</button>
-    <div class="azioni" style="flex-basis:100%"><button type="button" id="copia">Copia riepilogo prezzi</button></div>
     ${daEliminare ? `<div class="conf">Eliminare «${esc(S.nome)}» per tutti? <button type="button" data-v="si">Sì, elimina</button><button type="button" class="x" data-v="no">No</button></div>` : ''}`;
 }
 $('apriViaggi').addEventListener('click', () => { apriV = !apriV; daEliminare = false; rinomina = false; disegnaViaggi(); });
@@ -696,20 +697,100 @@ $('ris').addEventListener('input', e => {
 });
 document.addEventListener('click', async e => {
   const id = e.target.id;
-  if (!e.target.closest('#ris') && !id === 'copia') return;
+  if (!e.target.closest('#ris')) return;
   const ra = e.target.closest('tr[data-alb]'); if (ra) { const t = S.tappe.find(x => x.id === ra.dataset.tappa); if (t) t.albergo = ra.dataset.alb; tutto(); salva(); return; }
   const vai = e.target.closest('[data-vai]'); if (vai) { aperto = null; vaiScheda('dati'); apri(vai.dataset.vai); return; }
   const so = e.target.closest('[data-sotto]'); if (so) { sotto = so.dataset.sotto; disegnaRisultati(); return; }
   if (e.target.closest('#probBtn')) { mostraProb = !mostraProb; disegnaRisultati(); return; }
   if (id === 'levaZero') { S.leva = 0; disegnaRisultati(); aggiornaTeste(); salva(); }
   if (id === 'pbProp') { FASCE.forEach(F => { if (S[F.prezzo]) S[F.prezzo].prezzo = null; }); disegnaRisultati(); salva(); }
-  if (id === 'copia') {
-    const r = calcola();
-    const t = [`${S.nome}: ${S.viaggio.giorni} giorni / ${S.viaggio.notti} notti`, ...r.tap.map((x, i) => `${S.tappe.length > 1 ? nomeTappa(x.t, i) + ': ' : 'Albergo: '}${x.h?.nome || '-'} (${x.n} notti, ${TRATT[x.h?.tratt] || ''})`), `Pullman: ${r.b?.nome || '-'} (${r.totPers}/${r.posti} posti)`,
-      ...r.righe.filter(x => x.n).map(x => `${x.t}: ${fmt(x.prezzo)} a persona (margine ${fmt(x.marg)})`), ...r.fasce.filter(x => x.n).map(x => `${x.F.nome}: ${fmt(x.prezzo)} (${x.n} bambini)`), `Margine totale: ${fmt(r.margTot)}`].join('\n');
-    try { await navigator.clipboard.writeText(t); toast('Riepilogo copiato'); } catch { toast('Copia non riuscita'); }
-  }
+  if (id === 'excel') scaricaExcel();
 });
+
+// ===== Esportazione Excel (.xlsx scritto a mano: zip senza compressione + XML) =====
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parti = [], centro = []; let off = 0;
+  for (const [nome, testo] of files) {
+    const n = enc.encode(nome), d = enc.encode(testo), c = crc32(d);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true); h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, n.length, true);
+    parti.push(new Uint8Array(h.buffer), n, d);
+    const z = new DataView(new ArrayBuffer(46));
+    z.setUint32(0, 0x02014b50, true); z.setUint16(4, 20, true); z.setUint16(6, 20, true); z.setUint32(16, c, true); z.setUint32(20, d.length, true); z.setUint32(24, d.length, true); z.setUint16(28, n.length, true); z.setUint32(42, off, true);
+    centro.push(new Uint8Array(z.buffer), n); off += 30 + n.length + d.length;
+  }
+  const dim = centro.reduce((a, x) => a + x.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, dim, true); e.setUint32(16, off, true);
+  return new Blob([...parti, ...centro, new Uint8Array(e.buffer)], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+// cella: stringa, numero, oppure {v, s} con s = 'b' grassetto, 'e' euro, 'be' euro grassetto, 't' titolo
+const STILE = {'': 0, b: 1, e: 2, be: 3, t: 4, p: 5};
+const xesc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
+const colL = i => (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + i % 26);
+function foglio(righe, larg) {
+  const xml = righe.map((r, ri) => `<row r="${ri + 1}">${(r || []).map((c, ci) => {
+    if (c === null || c === undefined || c === '') return '';
+    const o = typeof c === 'object' ? c : {v: c}, s = STILE[o.s || (typeof o.v === 'number' && o.e !== false ? '' : '')] || 0, ref = colL(ci) + (ri + 1);
+    return typeof o.v === 'number' ? `<c r="${ref}" s="${s}"><v>${Math.round(o.v * 100) / 100}</v></c>` : `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xesc(o.v)}</t></is></c>`;
+  }).join('')}</row>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${larg.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${xml}</sheetData></worksheet>`;
+}
+function creaXlsx(fogli) {
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${fogli.map((f, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+  const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${fogli.map((f, i) => `<sheet name="${xesc(f.nome)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`;
+  const wbr = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${fogli.map((f, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${fogli.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  const st = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00 &quot;€&quot;"/><numFmt numFmtId="165" formatCode="0.0&quot;%&quot;"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF1D4E7A"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" applyNumberFormat="1" applyFont="1"/><xf fontId="2" applyFont="1"/><xf numFmtId="165" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return zip([['[Content_Types].xml', ct], ['_rels/.rels', rels], ['xl/workbook.xml', wb], ['xl/_rels/workbook.xml.rels', wbr], ['xl/styles.xml', st], ...fogli.map((f, i) => [`xl/worksheets/sheet${i + 1}.xml`, foglio(f.righe, f.larg)])]);
+}
+function excelViaggio() {
+  const r = calcola(), e = v => ({v: num(v), s: 'e'}), be = v => ({v: num(v), s: 'be'}), b = v => ({v, s: 'b'}), t = v => ({v, s: 't'});
+  const tit = [[t(S.nome)], [`${parrocchia ? 'Parrocchia di ' + parrocchia + ' · ' : ''}${S.viaggio.giorni} giorni, ${S.viaggio.notti} notti · esportato il ${new Date().toLocaleDateString('it-IT')}`], []];
+  const prezzi = [...tit,
+    [b('Camera'), b('Camere'), b('Paganti'), b('Costo a persona'), b('Prezzo'), b('Margine a persona'), b('Margine totale')],
+    ...r.righe.filter(x => x.camere > 0).map(x => [x.t, x.camere, x.a, e(x.costo), be(x.prezzo), e(x.marg), e(x.marg * x.a)]),
+    ...[...r.fasce].reverse().filter(x => x.n).map(x => [x.F.nome + (x.manuale ? ' (prezzo a mano)' : ''), '', x.n, e(x.costoMed), be(x.prezzo), e(x.prezzo - x.costoMed), e((x.prezzo - x.costoMed) * x.n)]),
+    [], ['Ritocco prezzi', {v: num(S.leva), s: 'p'}],
+    ['Margine', S.margine.modo === 'pct' ? `${fmtIn(num(S.margine.pct))}% sul costo` : `${fmtIn(num(S.margine.eur))} € a persona`],
+    [], [b('Conti del gruppo')],
+    ['Incasso totale', e(r.incasso)], ['Costi dei paganti', e(r.costoPag)],
+    ...r.tap.filter(x => x.gratH).map(x => [`Gratuità ${x.h.nome} (1 ogni ${x.ogni}): ${x.gratH} posti`, e(x.risp)]),
+    ...r.gratVoci.map(x => [`Gratuità ${x.nome} (1 ogni ${x.ogni}): ${x.n}`, e(x.risp)]),
+    ...(r.grat ? [[`Persone gratis: ${r.grat}`, e(-r.costoGrat)]] : []),
+    [b('Margine totale'), be(r.margTot)]];
+  const dett = [...tit, [b('Costo a persona, in doppia'), b('Euro')],
+    ...r.tap.filter(x => x.h).map(x => [`${S.tappe.length > 1 ? nomeTappa(x.t, S.tappe.indexOf(x.t)) + ', ' : 'Albergo, '}${x.h.nome}: ${fmtIn(Math.round(x.notteD * 100) / 100)} € × ${x.n} notti`, e(x.notteD * x.n)]),
+    ...r.rist.filter(x => x.k).map(x => [`${x.nome}: ${x.k} pasti × ${fmtIn(x.v)} €`, e(x.v * x.k)]),
+    ...(r.medi ? [[`Pasti a prezzo medio: ${r.medi} × ${fmtIn(num(S.viaggio.costoPasto))} €`, e(r.medi * num(S.viaggio.costoPasto))]] : []),
+    ...(r.bev ? [[`Bevande ai pasti in albergo (${r.bevPasti})`, e(r.bev)]] : []),
+    ...r.voci.map(x => [x.nome + (x.nota ? ': ' + x.nota : ''), e(x.v)]),
+    ...(r.paganti ? [...(r.busC ? [[`Pullman: ${fmtIn(r.busC)} € ÷ ${r.paganti} paganti`, e(r.busC / r.paganti)]] : []), ...(r.autoC ? [[`Auto in più: ${fmtIn(r.autoC)} € ÷ ${r.paganti}`, e(r.autoC / r.paganti)]] : []), ...r.vociFisse.map(x => [`${x.nome}: ${fmtIn(x.v)} € ÷ ${r.paganti}`, e(x.v / r.paganti)])] : []),
+    [b('Totale costo a persona'), be(r.righe[1].costo)]];
+  const alb = [...tit, [b('Tappa'), b('Notti'), b('Albergo'), b('Usato'), b('Trattamento'), b('Prezzi'), b('Singola'), b('Doppia'), b('Tripla'), b('Quadrupla'), b('Sconto sotto 7 anni %'), b('Sconto dai 7 anni %'), b('1 gratis ogni'), b('Bevande € a pasto')],
+    ...S.tappe.flatMap((tp, ti) => S.alberghi.filter(h => h.tappa === tp.id).map(h => [nomeTappa(tp, ti) || '—', num(tp.notti), h.nome, h.id === tp.albergo ? 'sì' : '', TRATT[h.tratt], h.base === 'camera' ? 'a camera' : 'a persona', ...h.p.map(e), scontoH(h, 1), scontoH(h, 0), num(h.gratOgni) || '', num(h.bev) || '']))];
+  const bus = [...tit, [b('Pullman'), b('Posti'), b('Costo totale'), b('Usato')], ...S.pullman.map(x => [x.nome, num(x.posti), e(x.costo), x === r.b ? (r.busMan ? 'sì, scelto a mano' : 'sì') : '']),
+    ...(S.auto.on ? [['Auto in più', num(S.auto.posti), e(S.auto.costo), 'sì']] : []), [], ['Persone sul pullman', `${r.totPers} su ${r.posti} posti`]];
+  const costi = [...tit, [b('Pasti')], ['Pasti fuori', r.pasti], ['Prezzo medio a pasto', e(S.viaggio.costoPasto)], [],
+    [b('Ristorante'), b('Pasti'), b('€ a persona'), b('Incluso'), b('1 gratis ogni')], ...(S.ristoranti || []).map(x => [x.nome, num(x.pasti), e(x.v), x.on === false ? 'no' : 'sì', num(x.ogni) || '']), [],
+    [b('Altro costo'), b('Tipo'), b('Importo'), b('Incluso'), b('1 gratis ogni')], ...S.costi.map(x => [x.nome, {pp: 'a persona', ppn: 'a persona a notte', fisso: 'per il gruppo'}[x.tipo], e(x.v), x.on === false ? 'no' : 'sì', num(x.ogni) || ''])];
+  const pers = [...tit, [b('Camera'), b('Camere'), b('Persone'), b('Bambini sotto 7'), b('Bambini dai 7')], ...TIPI.map((tp, i) => [tp, num(S.camere[i]), num(S.camere[i]) * OCC[i], num((S.piccoli || [])[i]), num((S.bambini || [])[i])]),
+    [b('Totale paganti'), '', r.paganti], ['Persone gratis', '', r.grat], [b('Totale persone'), '', r.totPers]];
+  return creaXlsx([
+    {nome: 'Prezzi', righe: prezzi, larg: [42, 10, 10, 16, 14, 18, 16]},
+    {nome: 'Costo a persona', righe: dett, larg: [60, 14]},
+    {nome: 'Alberghi', righe: alb, larg: [16, 8, 24, 8, 18, 12, 11, 11, 11, 11, 20, 18, 13, 16]},
+    {nome: 'Pullman', righe: bus, larg: [24, 12, 14, 18]},
+    {nome: 'Pasti e costi', righe: costi, larg: [30, 18, 14, 10, 13]},
+    {nome: 'Persone', righe: pers, larg: [18, 10, 10, 16, 14]}]);
+}
+function scaricaExcel() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(excelViaggio());
+  a.download = (S.nome || 'viaggio').replace(/[\\/:*?"<>|]+/g, '').trim() + '.xlsx';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 // ===== Salvataggio =====
 let timer = null;
@@ -738,6 +819,7 @@ async function caricaRemoto() {
   if (r === null) return false;
   if (r.dati && (r.dati.viaggi || r.dati.alberghi)) usaDati(r.dati); else { D = {viaggi: [ESEMPIO()], attivo: 'v1'}; S = D.viaggi[0]; }
   scegliAttivo();
+  parrocchia = r.parrocchia || '';
   if (r.parrocchia) { $('parr').textContent = 'Parrocchia di ' + r.parrocchia; $('parr').hidden = false; document.title = 'Prezzi viaggio · ' + r.parrocchia; }
   $('esci').hidden = false;
   versione = r.versione || 0; tutto(); stato(`Dati condivisi, aggiornati da tutti`); return true;
